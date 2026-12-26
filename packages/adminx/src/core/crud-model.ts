@@ -12,6 +12,7 @@ import {
   generateListQuerySchema,
   generateReadSchema,
   generateUpdateSchema,
+  noNulString,
 } from "./crud-schema";
 
 extendZodWithOpenApi(z);
@@ -25,7 +26,7 @@ const idParamSchema = (entity: IEntity): z.ZodType => {
     case "smallint":
       return z.string().regex(/^\d+$/, "Expected an integer id").transform(Number);
     default:
-      return z.string().min(1);
+      return noNulString().min(1);
   }
 };
 

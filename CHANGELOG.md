@@ -39,6 +39,7 @@ All notable changes to AdminX are documented here. The format follows [Keep a Ch
 
 ### Fixed
 
+- NUL characters (`U+0000`) in text fields, JSON values or keys, `search`, and text filters are now refused with a 400 naming the field (and the same message in MCP tools), instead of failing in Postgres with a 500. Postgres error codes `22021` and `22P05` are also mapped to 400 ([#126](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/126)).
 - `/llms.txt` and the reference that `adminx generate docs` writes keep the backslashes in labels and help texts. One before a pipe or other punctuation, as in `a\|b`, was missing from the rendered table.
 - The admin panel can open, edit and delete the records of an entity whose id has another column name, such as `{ "key": "id", "dbConfig": { "columnName": "code", … } }`. It looked for their id in a column named `id`.
 - AdminX starts when a definition gains an indexed field that its table doesn't have yet, or a unique index that the rows don't allow. It used to fail at startup, or to answer every request with a 503 when mounted in an app. Now it warns about what's missing ([#9](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/9)).

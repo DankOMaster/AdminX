@@ -278,6 +278,15 @@ describe("CrudService", () => {
 
     query.mockRejectedValueOnce(Object.assign(new Error('null value in column "name"'), { code: "23502" }));
     expect((await crudService.create(ProductEntity, {})).statusCode).toBe(400);
+
+    // Postgres error codes for NUL bytes in UTF-8 text (22021) and \u0000 escapes in jsonb (22P05).
+    query.mockRejectedValueOnce(
+      Object.assign(new Error('invalid byte sequence for encoding "UTF8": 0x00'), { code: "22021" }),
+    );
+    expect((await crudService.create(ProductEntity, { name: "a\0b" })).statusCode).toBe(400);
+
+    query.mockRejectedValueOnce(Object.assign(new Error("unsupported Unicode escape sequence"), { code: "22P05" }));
+    expect((await crudService.create(ProductEntity, { metadata: '{"a":"\\u0000"}' })).statusCode).toBe(400);
   });
 
   it("names the columns a constraint error is about", async () => {

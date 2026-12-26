@@ -78,7 +78,7 @@ export type AggregateQuery = Pick<ListQuery, "filters" | "search" | "include"> &
 const UNIQUE_VIOLATION = "23505";
 // Postgres 18 has a code of its own for ON DELETE RESTRICT.
 const FOREIGN_KEY_CODES = new Set(["23503", "23001"]);
-const BAD_INPUT_CODES = new Set(["22001", "22003", "22007", "22008", "22P02", "23502", "23514"]);
+const BAD_INPUT_CODES = new Set(["22001", "22003", "22007", "22008", "22021", "22P02", "22P05", "23502", "23514"]);
 
 const tableOf = (entity: IEntity) => quoteIdent(entity.dbConfig.tableName);
 const primaryKeyOf = (entity: IEntity) => getPrimaryKeyField(entity).dbConfig.columnName;
