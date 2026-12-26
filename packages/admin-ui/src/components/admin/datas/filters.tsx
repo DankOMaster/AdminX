@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 type Field = IEntity["fields"][number];
 
 /** Names the list endpoint keeps for itself. */
-const RESERVED = new Set(["page", "pageSize", "sort", "search"]);
+const RESERVED = new Set(["page", "pageSize", "sort", "search", "include"]);
 const SELECT_CLASS = "h-9 rounded-md border bg-white px-2 text-sm";
 
 const filterable = (entity: IEntity) =>
