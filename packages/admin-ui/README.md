@@ -98,6 +98,7 @@ src/
     admin/datas/data-table.tsx     the table: pages, sorting, the search box and the column menu
     admin/datas/columns.tsx        an entity's columns, and what's in their cells
     admin/datas/record-link.tsx    a related record's name, which links to its page
+    admin/datas/filters.tsx        the column filters above the table, and how the URL keeps them
     admin/datas/table-features.ts  the parts of TanStack Table the tables use, and their types
     ui/                            shadcn/ui components
   lib/
@@ -148,7 +149,7 @@ sequenceDiagram
 
 | Function | Request |
 | --- | --- |
-| `getAllEntities(table, { page, pageSize, sort?, search?, include? })` | `GET /api/<table>`, with those query parameters |
+| `getAllEntities(table, { page, pageSize, sort?, search?, include?, filters? })` | `GET /api/<table>`, with those query parameters |
 | `getEntity(id, table, include?)` | `GET /api/<table>/<id>`, with the related records that `include` names |
 | `countEntities(table)` | `GET /api/<table>?page=1&pageSize=1`. It resolves to the response's `total`, or `undefined` when the request fails. |
 | `createEntity(table, data)` | `POST /api/<table>` |
@@ -187,12 +188,13 @@ Below the cards are links to the API docs (in a new tab), to Connect an AI clien
 
 [`list-page.tsx`](src/pages/list-page.tsx) renders `EntityList`, under a header with the entity's plural name, its `display.description` and a button for a new record. It's keyed by the table name, so switching entities starts fresh on the first page.
 
-- **State:** the page and page size (25 rows by default), the sort, the search box's text and the search that's running, the record waiting for delete confirmation, and a reload counter.
-- **Requests:** the state becomes the list endpoint's parameters: `page`, `pageSize`, `sort` (such as `-created_at,name`) and `search`. `include` asks for the [related records](../../docs/api.md#related-records) of every column that refers to another entity. When the parameters change, the page calls `getAllEntities`.
+- **State:** the page and page size (25 rows by default), the sort, the search box's text and the search that's running, the column filters, the record waiting for delete confirmation, and a reload counter.
+- **Requests:** the state becomes the list endpoint's parameters: `page`, `pageSize`, `sort` (such as `-created_at,name`), `search` and the [filters](../../docs/api.md#filters), such as `price[lte]=20`. `include` asks for the [related records](../../docs/api.md#related-records) of every column that refers to another entity. When the parameters change, the page calls `getAllEntities`.
   - A response to an older request is ignored, so fast clicking or typing never shows the wrong rows.
   - The first load shows the header and placeholder rows. While a later page loads, the current rows stay on screen, dimmed.
 - **Search** runs once typing has paused for 300 ms, and goes back to the first page, as a new sort does.
-- **Empty states:** an entity with no records says so, with a button for the first one. A search that matches nothing names the search, with a button that clears it. Each is keyed to the search that ran, not the text being typed.
+- **Filters:** [`FilterBar`](src/components/admin/datas/filters.tsx) has a control for each column that `filterOperators` from `adminxjs/entities` says can be filtered: checkboxes for options, a range for numbers and dates, yes or no for booleans, text to look for, and empty or not for nullable columns. A box applies on Enter or when it loses focus, and a change goes back to the first page. Active filters show as chips that remove them. The page's URL keeps the filters, named as the API takes them, so a filtered list survives a reload and can be shared.
+- **Empty states:** an entity with no records says so, with a button for the first one. Filters that match nothing say so, with a button that clears them, and a search that matches nothing names the search, with a button that clears it. Each is keyed to the request that ran, not the text being typed.
 - **Past the last page:** if a page comes back empty while earlier pages have rows, as after deleting the last record on the last page, the table shows the last page instead.
 - **Deleting** asks first, in a dialog with the [record's name](../../docs/entities.md#a-records-name). When other entities refer to this one, the dialog also says what happens to their records (`describeDeletion` from `adminxjs/entities`). Its Delete button sends one request and reads "Deleting…" until the API answers; the buttons are disabled meanwhile, and Escape doesn't close the dialog. It closes once the record is deleted. If the API refuses, an error toast shows and the dialog stays open, so you can try again or cancel.
 - **Reloading:** after an edit or a delete, the reload counter changes, and the page loads again.
@@ -437,7 +439,7 @@ Before you open a pull request:
 ## Known limitations
 
 - **No authentication** ([#13](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/13)). Anyone who can open the panel can change every record. Put your app's authentication in front of AdminX before you expose it.
-- **Tables** search text columns and the names of related records, but don't offer the API's column filters yet. So there's no link from a record to those that refer to it, such as from an author to their books. Searching the books for the author's name finds them.
+- **Tables** have no link from a record to those that refer to it, such as from an author to their books. Searching the books for the author's name finds them. The filter of a column that refers to a record takes the record's id, not its name.
 - **Functions in definitions** don't run in the browser. The form can't check `saveOptions.validate` before sending, and `displayOptions.format` is ignored.
 - **The dev server** assumes the default paths. See [Configuration](#configuration).
 

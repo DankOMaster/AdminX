@@ -1,9 +1,10 @@
 import { generateColumns } from "@/components/admin/datas/columns";
 import { DataTable, type SearchBox } from "@/components/admin/datas/data-table";
+import { FilterBar, readFilters, writeFilters } from "@/components/admin/datas/filters";
 import DeleteConfirmationDialog from "@/components/delete-confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type ListParams, getAllEntities } from "@/lib/api";
+import { type Filters, type ListParams, getAllEntities } from "@/lib/api";
 import { deleteEntity } from "@/lib/api";
 import { useConfig, useEntity } from "@/lib/config";
 import { type Row, idOf, includeAllOf, nameOf } from "@/lib/records";
@@ -19,7 +20,7 @@ const DEFAULT_PAGE_SIZE = 25;
 const SEARCH_DELAY_MS = 300;
 
 /** A page of rows, the request it answers, and the search it ran. */
-type Result = { request: string; rows: Row[]; total: number; search: string };
+type Result = { request: string; rows: Row[]; total: number; search: string; filtered: boolean };
 
 /** How many placeholder rows show while the first page loads. */
 const SKELETON_ROWS = 5;
@@ -46,6 +47,14 @@ function EntityList({ entity }: { entity: IEntity }) {
   // What's typed in the search box, and the search that runs once typing pauses.
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
+
+  // Read from the URL, so a filtered list survives a reload and can be shared.
+  const [filters, setFilters] = useState<Filters>(() => readFilters(entity, window.location.search));
+  const changeFilters = (next: Filters) => {
+    setFilters(next);
+    writeFilters(next);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
+  };
 
   // The row waiting for delete confirmation; one dialog for the whole table.
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
@@ -94,8 +103,9 @@ function EntityList({ entity }: { entity: IEntity }) {
       }),
       ...(search && { search }),
       ...(include && { include }),
+      ...(Object.keys(filters).length > 0 && { filters }),
     };
-  }, [entity, entities, pagination, sorting, search]);
+  }, [entity, entities, pagination, sorting, search, filters]);
   // Identifies the request for the rows to show, so the table can tell when the rows on screen are out of date.
   const request = JSON.stringify([params, reloadCount]);
   const [result, setResult] = useState<Result | null>(null);
@@ -120,7 +130,13 @@ function EntityList({ entity }: { entity: IEntity }) {
         setPagination((current) => ({ ...current, pageIndex: lastPageIndex }));
         return;
       }
-      setResult({ request, rows, total, search: params.search ?? "" });
+      setResult({
+        request,
+        rows,
+        total,
+        search: params.search ?? "",
+        filtered: Object.keys(params.filters ?? {}).length > 0,
+      });
     });
     return () => {
       ignore = true;
@@ -201,7 +217,17 @@ function EntityList({ entity }: { entity: IEntity }) {
   }
 
   // Nothing at all, or nothing that matches: say which, and offer the way forward.
-  const empty: ReactNode = result.search ? (
+  const empty: ReactNode = result.filtered ? (
+    <EmptyState
+      icon={<SearchX className="h-8 w-8 text-slate-400" aria-hidden />}
+      title={`No ${pluralName.toLowerCase()} match these filters`}
+      action={
+        <Button variant="outline" size="sm" onClick={() => changeFilters({})}>
+          Clear filters
+        </Button>
+      }
+    />
+  ) : result.search ? (
     <EmptyState
       icon={<SearchX className="h-8 w-8 text-slate-400" aria-hidden />}
       title={`No ${pluralName.toLowerCase()} match “${result.search}”`}
@@ -228,6 +254,7 @@ function EntityList({ entity }: { entity: IEntity }) {
   return (
     <div>
       {header}
+      <FilterBar entity={entity} filters={filters} onChange={changeFilters} />
       <DataTable
         columns={columns}
         data={result.rows}
