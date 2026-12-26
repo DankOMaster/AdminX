@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Filters } from "@/lib/api";
+import { fromDateTimeInput, takesTime, toDateInputValue } from "@/lib/entity-form";
 import { type FilterOperator, type IEntity, filterOperators } from "adminxjs/entities";
 import { X } from "lucide-react";
 
@@ -36,13 +37,6 @@ export const writeFilters = (filters: Filters) => {
   window.history.replaceState(window.history.state, "", `${window.location.pathname}${text ? `?${text}` : ""}`);
 };
 
-/** An ISO time as a datetime-local input takes it, in local time. */
-const toLocal = (iso: string) => {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
-
 interface FilterBarProps {
   entity: IEntity;
   filters: Filters;
@@ -63,7 +57,7 @@ export function FilterBar({ entity, filters, onChange }: FilterBarProps) {
   const box = (field: Field, operator: FilterOperator, label: string) => {
     const key = `${field.dbConfig.columnName}[${operator}]`;
     const { type } = field.dbConfig;
-    const isTime = type === "timestamp" || type === "timestamptz";
+    const isTime = takesTime(field);
     const inputType = isTime
       ? "datetime-local"
       : type === "date"
@@ -72,10 +66,10 @@ export function FilterBar({ entity, filters, onChange }: FilterBarProps) {
           ? "text"
           : "number";
     const current = filters[key]?.[0] ?? "";
-    const shown = isTime ? toLocal(current) : current;
+    const shown = isTime ? toDateInputValue(field, current) : current;
     const apply = (value: string) => {
       if (value === shown) return;
-      set(key, [isTime && value ? new Date(value).toISOString() : value]);
+      set(key, [isTime ? (fromDateTimeInput(field, value) ?? "") : value]);
     };
     return (
       <Input

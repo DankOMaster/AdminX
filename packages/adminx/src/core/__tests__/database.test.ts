@@ -9,9 +9,17 @@ describe("database type parsers", () => {
     expect(queryTypes.getTypeParser(types.builtins.DATE)("2024-02-29")).toBe("2024-02-29");
   });
 
+  it("reads a TIMESTAMP as ISO 8601 text without an offset, not as a Date in the server's time zone", () => {
+    const parse = queryTypes.getTypeParser(types.builtins.TIMESTAMP);
+    expect(parse("2025-01-31 09:30:00")).toBe("2025-01-31T09:30:00");
+    expect(parse("2025-01-31 09:30:00.123456")).toBe("2025-01-31T09:30:00.123456");
+  });
+
   it("leaves other types to node-postgres, and its global parsers alone", () => {
     expect(queryTypes.getTypeParser(types.builtins.INT4)("42")).toBe(42);
+    expect(queryTypes.getTypeParser(types.builtins.TIMESTAMPTZ)("2025-01-31 09:30:00+00")).toBeInstanceOf(Date);
     expect(types.getTypeParser(types.builtins.DATE)("2024-02-29")).toBeInstanceOf(Date);
+    expect(types.getTypeParser(types.builtins.TIMESTAMP)("2025-01-31 09:30:00")).toBeInstanceOf(Date);
   });
 });
 

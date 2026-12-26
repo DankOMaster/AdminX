@@ -173,7 +173,7 @@ The `database` option is a connection string, node-postgres pool options, or a `
 - **A `Queryable`:** AdminX only ever calls `query({ text, values, types })` on it, and `close()` leaves it open. The app owns it. The tests pass a fake one. Only a node-postgres pool can give AdminX a connection for a transaction, so `transaction` is undefined for anything else.
 - **Nothing:** `DATABASE_URL`, or node-postgres's own `PGHOST`, `PGDATABASE` and other `PG*` variables. When none of them is set, `adminx()` throws `AdminX needs a Postgres database…`.
 
-Every query passes `types: queryTypes`, which returns a `DATE` as its `YYYY-MM-DD` text rather than a `Date` at the server's local midnight. It's set on each query, so the app's own queries and node-postgres's global parsers are left alone.
+Every query passes `types: queryTypes`, which returns a `DATE` as its `YYYY-MM-DD` text and a `TIMESTAMP` as ISO 8601 text without an offset, rather than a `Date` in the server's time zone. It's set on each query, so the app's own queries and node-postgres's global parsers are left alone.
 
 ### Mount paths
 
@@ -627,7 +627,7 @@ const { baseUrl, close } = await listen(app);
 | [`column-types.test.ts`](src/migrate/__tests__/column-types.test.ts) | Which column types hold each other's values, and which can become each other | Unit tests, over every column type |
 | [`migration.test.ts`](src/migrate/__tests__/migration.test.ts) | Checks, the lock, the transaction, and `toSql` | Passes a fake database |
 | [`requests.test.ts`](src/migrate/__tests__/requests.test.ts) | `--rename`, `--fill` and `--drop`, and their messages | Unit tests |
-| [`database.test.ts`](src/core/__tests__/database.test.ts) | The `DATE` parser, pools passed in, transactions, descriptions, and the message when no database is set | Calls `createDatabase` with a fake pool |
+| [`database.test.ts`](src/core/__tests__/database.test.ts) | The `DATE` and `TIMESTAMP` parsers, pools passed in, transactions, descriptions, and the message when no database is set | Calls `createDatabase` with a fake pool |
 | [`sql.test.ts`](src/core/__tests__/sql.test.ts) | `quoteIdent` and `escapeLike` | Unit tests |
 | [`define.test.ts`](src/entities/__tests__/define.test.ts) | `defineEntity`'s defaults, and the names it makes | Unit tests |
 | [`check.test.ts`](src/entities/__tests__/check.test.ts) | Every problem `findEntityProblems` finds, its message and its place | Checks definitions with mistakes, and random ones made by [`arbitrary-definition.ts`](src/entities/__tests__/arbitrary-definition.ts) with fast-check: it must never throw, and what it accepts must work |

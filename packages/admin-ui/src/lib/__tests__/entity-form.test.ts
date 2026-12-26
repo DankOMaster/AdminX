@@ -1,5 +1,5 @@
 import { type IEntity, defineEntity } from "adminxjs/entities";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   type EntityField,
@@ -33,6 +33,10 @@ const options = [
   { label: "One", value: "one" },
   { label: "Two", value: "two" },
 ];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("toInputValue", () => {
   it("text: empty values become empty text, others are stringified", () => {
@@ -112,6 +116,20 @@ describe("toInputValue", () => {
     const local = new Date(2024, 0, 2, 3, 4, 59);
     expect(toInputValue(field, local.toISOString())).toBe("2024-01-02T03:04");
     expect(toInputValue(field, "garbage")).toBe("");
+  });
+
+  it.each(["UTC", "Asia/Kathmandu", "America/New_York"])("timestamp: the time as it's stored, in %s", (zone) => {
+    vi.stubEnv("TZ", zone);
+    const field = fieldOf({ key: "startsAt", dbConfig: { type: "timestamp" } });
+    expect(takesTime(field)).toBe(true);
+    expect(toInputValue(field, "2024-01-02T03:04:59")).toBe("2024-01-02T03:04");
+    expect(toInputValue(field, "2024-01-02T03:04:59.123456")).toBe("2024-01-02T03:04");
+    // New York's clocks skipped this time.
+    expect(toInputValue(field, "2024-03-10T02:30:00")).toBe("2024-03-10T02:30");
+    // As in a filter from a link: Postgres drops the offset, and takes a date alone as midnight.
+    expect(toInputValue(field, "2024-01-02T03:04:59-05:00")).toBe("2024-01-02T03:04");
+    expect(toInputValue(field, "2024-01-02")).toBe("2024-01-02T00:00");
+    expect(toInputValue(field, "infinity")).toBe("");
   });
 });
 
@@ -360,6 +378,15 @@ describe("buildFormSchema", () => {
       const stamp: FieldInit = { key: "seenAt", dbConfig: { type: "timestamptz" } };
       expect(parsed(parse(stamp, "2024-01-02T03:04"), "seenAt")).toBe(new Date(2024, 0, 2, 3, 4).toISOString());
       expect(message(parse(stamp, "2024-13-45T99:99"))).toBe("Enter a date and time");
+    });
+
+    it.each(["UTC", "Asia/Kathmandu", "America/New_York"])("sends a timestamp as it was entered, in %s", (zone) => {
+      vi.stubEnv("TZ", zone);
+      const stamp: FieldInit = { key: "startsAt", dbConfig: { type: "timestamp" } };
+      expect(parsed(parse(stamp, "2024-01-02T03:04"), "startsAt")).toBe("2024-01-02T03:04");
+      expect(parsed(parse(stamp, "2024-03-10T02:30"), "startsAt")).toBe("2024-03-10T02:30");
+      expect(message(parse(stamp, "2024-13-45T99:99"))).toBe("Enter a date and time");
+      expect(message(parse(stamp, ""))).toMatch(/is required$/);
     });
   });
 

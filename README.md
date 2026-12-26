@@ -313,8 +313,8 @@ When only you can decide something, such as what the existing rows get in a new 
 | `float` | `DOUBLE PRECISION` | any number | `number` |
 | `boolean` | `BOOLEAN` | `true` or `false` | `checkbox` |
 | `date` | `DATE` | a date, such as `2026-12-24` | `date` |
-| `timestamp` | `TIMESTAMP` | a date and time | `date` |
-| `timestamptz` | `TIMESTAMPTZ` | a date and time, such as `2026-12-24T09:30:00Z` | `date` |
+| `timestamp` | `TIMESTAMP` | a date and time without a time zone, such as `2026-12-24T09:30:00` | `date` |
+| `timestamptz` | `TIMESTAMPTZ` | a moment in time, such as `2026-12-24T09:30:00Z` | `date` |
 | `uuid` | `UUID` | a UUID, such as another record's id | `uuid`, or a list of the records with `references` |
 | `jsonb` | `JSONB` | any JSON, or a list of options | `json`, or `multi-select` with `selectOptions` |
 

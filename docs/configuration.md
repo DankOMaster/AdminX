@@ -61,7 +61,7 @@ AdminX needs Postgres 13 or later: uuid primary keys use `gen_random_uuid()`, wh
 | A pool your app already has | `pool` | AdminX runs its queries on it and never ends it. Anything with a node-postgres `query()` works, except for `adminx migrate`, which needs a node-postgres `Pool` for its transaction. |
 | Nothing | | The `DATABASE_URL` environment variable, or else the `PGHOST` and `PGDATABASE` family that node-postgres reads. |
 
-AdminX reads `DATE` columns as text, such as `2026-05-01`, without changing how your own queries on a shared pool read them.
+AdminX reads `DATE` and `TIMESTAMP` columns as text, such as `2026-05-01` and `2026-05-01T09:30:00`, without changing how your own queries on a shared pool read them.
 
 AdminX creates missing tables and indexes when it starts. It changes the columns of a table that exists only when you run [`adminx migrate`](migrations.md), which shows you the SQL first.
 

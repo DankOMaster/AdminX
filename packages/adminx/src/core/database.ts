@@ -45,16 +45,19 @@ export interface Database {
   readonly description: string;
 }
 
-const DATE_OID = types.builtins.DATE;
-
 /**
- * A DATE is a calendar day, not an instant. node-postgres would turn it into a Date at the server's local midnight,
- * which serializes as the previous day in time zones ahead of UTC. Return the YYYY-MM-DD text instead. Set on each
- * query rather than globally, so the app's own queries and pools are left alone.
+ * A DATE is a calendar day and a TIMESTAMP what a clock on the wall shows: neither is an instant. node-postgres would
+ * read them in the server's time zone and turn them into a Date, which serializes as another day or time unless that
+ * zone is UTC. Return their text instead: YYYY-MM-DD, and ISO 8601 without an offset, such as 2025-01-31T09:30:00.
  */
+const TEXT_PARSERS = new Map<number, (value: string) => string>([
+  [types.builtins.DATE, (value) => value],
+  [types.builtins.TIMESTAMP, (value) => value.replace(" ", "T")],
+]);
+
+/** Set on each query rather than globally, so the app's own queries and pools are left alone. */
 export const queryTypes = {
-  getTypeParser: (oid: number, format?: any) =>
-    oid === DATE_OID ? (value: string) => value : types.getTypeParser(oid, format),
+  getTypeParser: (oid: number, format?: any) => TEXT_PARSERS.get(oid) ?? types.getTypeParser(oid, format),
 };
 
 const isQueryable = (option: DatabaseOption): option is Queryable =>

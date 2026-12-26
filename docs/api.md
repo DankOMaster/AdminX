@@ -230,7 +230,7 @@ A column with [`references`](entities.md#relations) takes the id of a record tha
 
 Entities with [timestamps](entities.md#timestamps) also return `created_at` and `updated_at`. The database sets them, so request bodies can't: `POST` and `PATCH` drop them like any other unknown property.
 
-A `date` column comes back as `YYYY-MM-DD` text, such as `"2019-09-13"`, the same calendar day whatever the server's time zone. A `timestamptz` column comes back as an ISO 8601 date-time in UTC, such as `"2026-12-20T06:45:00.000Z"`.
+A `date` column comes back as `YYYY-MM-DD` text, such as `"2019-09-13"`, the same calendar day whatever the server's time zone. A `timestamp` column comes back as it's stored, without an offset, such as `"2026-12-20T09:30:00"`. A `timestamptz` column comes back as an ISO 8601 date-time in UTC, such as `"2026-12-20T06:45:00.000Z"`.
 
 ### Dates and times
 
@@ -243,7 +243,7 @@ Dates and times are ISO 8601, in request bodies, filters and MCP tools alike. An
 
 - Days that don't exist, such as `2024-02-30`, are refused, and so are other formats, such as `01/02/2024`, which Postgres would read as January or February depending on its `DateStyle` setting.
 - A `timestamptz` without an offset is read in the database session's time zone (Postgres's `TimeZone` setting). Send `Z` or an offset to be sure.
-- A `timestamp` column has no time zone: Postgres drops an offset you send with one, and stores `2025-01-31T09:30:00+05:45` as 09:30.
+- A `timestamp` column has no time zone, like a clock on the wall: the time you send is the time that's stored and returned, whatever the time zone of the server or the database. Postgres drops an offset you send with one, and stores `2025-01-31T09:30:00+05:45` as 09:30. For a moment in time, such as when an order was placed, use `timestamptz`.
 
 [entities.md](entities.md#column-types) lists what each column type accepts.
 
