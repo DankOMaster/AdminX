@@ -190,6 +190,16 @@ describe.each(["2025", "2026-07-28"] as const)("MCP over HTTP, %s protocol", (pr
     );
   });
 
+  it("answers an unknown time zone with an error, without querying", async () => {
+    const result = await client.callTool({
+      name: "books_aggregate",
+      arguments: { groupBy: [{ column: "published_on", interval: "day" }], timeZone: "Mars/Olympus_Mons" },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("Give an IANA name, such as Asia/Kathmandu");
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("aggregates with groups, date periods and functions, read-only", async () => {
     query.mockResolvedValue({ rows: [{ g0: "2024-01-01", count: "2", a0: 27.25 }] });
     const result = await client.callTool({

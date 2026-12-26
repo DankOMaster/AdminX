@@ -71,6 +71,13 @@ describe("GET /api/<table>", () => {
     expect(body.responseObject).toEqual({ groups: [{ group: { role: "admin" }, count: 2 }], hasMore: false });
   });
 
+  it("answers an unknown time zone with 400, without querying", async () => {
+    const { status, body } = await get("/api/books/aggregate?groupBy=created_at:day&timeZone=Mars/Olympus_Mons");
+    expect(status).toBe(400);
+    expect(body.message).toContain('Unknown time zone "Mars/Olympus_Mons"');
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("refuses aggregate parameters the entity has no columns for", async () => {
     const { status, body } = await get("/api/users/aggregate?sum=name");
     expect(status).toBe(400);

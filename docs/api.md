@@ -184,6 +184,9 @@ curl -g 'http://localhost:8080/api/books/aggregate?groupBy=genre&sum=price&avg=p
 
 # Users created each month
 curl 'http://localhost:8080/api/users/aggregate?groupBy=created_at:month'
+
+# Users created each day, as days go in Kathmandu
+curl 'http://localhost:8080/api/users/aggregate?groupBy=created_at:day&timeZone=Asia/Kathmandu'
 ```
 
 ```json
@@ -208,15 +211,18 @@ curl 'http://localhost:8080/api/users/aggregate?groupBy=created_at:month'
 | `min`, `max` | none | Numeric and date columns whose lowest or highest value each group reports. |
 | `sort` | the grouped columns | `count`, a grouped column, or a function of a column such as `sum.price`, separated by commas, each prefixed with `-` to sort descending. Sorting by a function computes it even if you didn't ask for it. Groups are then ordered by the grouped columns. |
 | `limit` | `100` | The most groups to return, up to 1000. `hasMore` is `true` when there are more. |
+| `timeZone` | the database's | An IANA time zone, such as `Asia/Kathmandu`, `Europe/London` or `UTC`, in which the date periods of `timestamptz` columns begin and end. |
 | `include` | none | [Related records](#related-records) that the grouped columns refer to, to put into each group, as in `?groupBy=doctor_id&include=doctor`. |
 | filters and `search` | none | As in the [list](#filters). |
 
 - Each group has `group`, the grouped columns and their values, with the included records next to them, and `count`, its number of rows. `sum`, `avg`, `min` and `max` appear when asked for, each an object of columns and values. A function of a column with no values in the group is `null`.
 - Rows with an empty grouped column form a group of their own, whose value is `null`.
-- Date periods follow the database's time zone, which is UTC unless you change it. Weeks start on Monday.
+- Date periods follow the database's time zone, which is UTC unless you change it, or `timeZone` for a `timestamptz` column, daylight saving time included. Weeks start on Monday.
+- `date` and `timestamp` columns have no time zone, so `timeZone` leaves them as they are. It doesn't change how [filters](#dates-and-times) are read either: give their times an offset, as in `created_at[gte]=2026-01-31T00:00:00%2B05:45`.
+- A `timeZone` is `UTC` or a name with an area. An unknown one returns 400, and so do offsets such as `+05:45` and abbreviations such as `CET`, which Postgres reads differently. Only entities with date columns take it.
 - An unknown column, a function of a column it doesn't apply to, or a period on a column that isn't a date returns 400 and says what would work: `Invalid input: sum.0: Invalid enum value. Expected 'price' | 'pages', received 'title'`.
 - Entities without numeric columns don't take `sum` or `avg`, and those without numeric or date columns don't take `min` or `max`.
-- A column named `groupBy`, `sum`, `avg`, `min`, `max`, `sort`, `limit`, `search` or `include` can't be filtered here, because the parameter of that name takes precedence.
+- A column named `groupBy`, `sum`, `avg`, `min`, `max`, `sort`, `limit`, `search`, `include` or `timeZone` can't be filtered here, because the parameter of that name takes precedence.
 
 Over MCP, the same aggregate is the [`<table>_aggregate`](mcp.md#table_aggregate) tool.
 
