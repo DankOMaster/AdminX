@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TicketEntity, WidgetEntity } from "./entities";
 import { startIntegrationApp } from "./harness";
@@ -60,6 +60,7 @@ describe("create, read, update and delete", () => {
       tiny: 7,
       price: 12.5,
       made_on: "2024-03-09",
+      starts_at: "2024-03-09T10:20:30",
       seen_at: "2024-03-09T10:20:30.000Z",
       extra: { a: [1, 2], b: null },
       kind: "a",
@@ -79,6 +80,7 @@ describe("create, read, update and delete", () => {
       price: 12.5,
       active: true,
       made_on: "2024-03-09",
+      starts_at: "2024-03-09T10:20:30",
       extra: { a: [1, 2], b: null },
       kind: "a",
       ref: input.ref,
@@ -114,6 +116,63 @@ describe("create, read, update and delete", () => {
   it("trims saved text", async () => {
     const { body } = await app.post("/api/widgets", widget({ name: "  Chair  " }));
     expect(body.responseObject.name).toBe("Chair");
+  });
+});
+
+// New York was four hours behind UTC on these days, and skipped 02:30 on March 10.
+describe("timestamp columns, on a server that isn't in UTC", () => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", "America/New_York");
+    expect(new Date("2024-06-01T00:00:00Z").getHours()).toBe(20); // The time zone really changed.
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const create = async (starts_at: string) => {
+    const created = await app.post("/api/widgets", widget({ starts_at }));
+    expect(created.status).toBe(201);
+    return created.body.responseObject;
+  };
+
+  it.each([
+    ["2024-06-01T09:30:00", "2024-06-01T09:30:00"],
+    ["2024-06-01T09:30", "2024-06-01T09:30:00"],
+    ["2024-06-01T09:30:00.123456", "2024-06-01T09:30:00.123456"],
+    ["2024-06-01", "2024-06-01T00:00:00"],
+    ["2024-03-10T02:30:00", "2024-03-10T02:30:00"],
+    ["2024-06-01T09:30:00+05:45", "2024-06-01T09:30:00"],
+  ])("stores %s and returns %s", async (sent, returned) => {
+    const row = await create(sent);
+    expect(row.starts_at).toBe(returned);
+    expect((await app.get(`/api/widgets/${row.id}`)).body.responseObject.starts_at).toBe(returned);
+  });
+
+  it("finds a row by the time it returned", async () => {
+    const { code, starts_at } = await create("2024-06-02T09:30:00.123456");
+    const found = async (filter: string) => (await rowsOf(`code=${code}&${filter}`)).length;
+    expect(await found(`starts_at=${starts_at}`)).toBe(1);
+    expect(await found(`starts_at[in]=${starts_at}`)).toBe(1);
+    expect(await found(`starts_at[gte]=${starts_at}&starts_at[lte]=${starts_at}`)).toBe(1);
+    expect(await found(`starts_at[gt]=${starts_at}`)).toBe(0);
+  });
+
+  it("groups by it, and finds the first and the last, as they're stored", async () => {
+    const code = (await create("2024-06-03T23:30:00")).code;
+    const aggregate = async (query: string) =>
+      (await app.get(`/api/widgets/aggregate?code=${code}&${query}`)).body.responseObject.groups[0];
+    expect(await aggregate("groupBy=starts_at&min=starts_at&max=starts_at")).toEqual({
+      group: { starts_at: "2024-06-03T23:30:00" },
+      count: 1,
+      min: { starts_at: "2024-06-03T23:30:00" },
+      max: { starts_at: "2024-06-03T23:30:00" },
+    });
+    expect((await aggregate("groupBy=starts_at:day")).group).toEqual({ starts_at: "2024-06-03" });
+  });
+
+  it("still returns a timestamptz as the same instant, in UTC", async () => {
+    const created = await app.post("/api/widgets", widget({ seen_at: "2024-06-01T09:30:00+05:45" }));
+    expect(created.body.responseObject.seen_at).toBe("2024-06-01T03:45:00.000Z");
   });
 });
 

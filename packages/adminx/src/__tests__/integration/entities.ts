@@ -19,6 +19,7 @@ export const WidgetEntity = defineEntity({
     { key: "price", dbConfig: { type: "float", nullable: true } },
     { key: "active", dbConfig: { type: "boolean" } },
     { key: "madeOn", dbConfig: { type: "date", nullable: true } },
+    { key: "startsAt", dbConfig: { type: "timestamp", nullable: true } },
     { key: "seenAt", dbConfig: { type: "timestamptz", nullable: true } },
     { key: "extra", dbConfig: { type: "jsonb", nullable: true } },
     {
