@@ -57,13 +57,16 @@ const toExactNumber = (value: string): number | string => {
 /**
  * How AdminX reads some types, where node-postgres does something else:
  *
- * - A DATE is a calendar day, not an instant. node-postgres would turn it into a Date at the server's local midnight,
- *   which serializes as the previous day in time zones ahead of UTC. This returns the YYYY-MM-DD text instead.
+ * - A DATE is a calendar day and a TIMESTAMP what a clock on the wall shows: neither is an instant. node-postgres would
+ *   read them in the server's time zone and turn them into a Date, which serializes as another day or time unless that
+ *   zone is UTC. These return their text instead: YYYY-MM-DD, and ISO 8601 without an offset, such as
+ *   2025-01-31T09:30:00.
  * - BIGINT and NUMERIC, which tables that AdminX didn't make can have, are numbers, as their fields say. node-postgres
  *   returns all of them as text.
  */
 const PARSERS = new Map<number, (value: string) => unknown>([
   [types.builtins.DATE, (value) => value],
+  [types.builtins.TIMESTAMP, (value) => value.replace(" ", "T")],
   [types.builtins.INT8, toExactNumber],
   [types.builtins.NUMERIC, toExactNumber],
 ]);

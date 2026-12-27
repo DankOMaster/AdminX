@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 import express from "express";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { adminx } from "@/adminx";
 import { EXPORT_BATCH } from "@/core/crud-service";
@@ -44,6 +44,7 @@ beforeAll(async () => {
 });
 
 afterAll(() => close?.());
+afterEach(() => vi.unstubAllEnvs());
 
 const exported = async (path: string) => {
   const response = await fetch(`${api}/${path}`);
@@ -90,6 +91,21 @@ describe("export and import", () => {
     expect((await load("widgets/import", file)).body.responseObject).toEqual({ created: 3, updated: 0 });
     const withoutTimes = (rows: any[]) => rows.map(({ created_at, updated_at, ...rest }) => rest);
     expect(withoutTimes(await rowsOf("widgets"))).toEqual(withoutTimes(before));
+  });
+
+  it("keeps a TIMESTAMP as it's stored, as the API returns it, whatever the server's time zone", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    // New York's clocks skip 02:30 on this day.
+    const times = ["2024-03-10T02:30:00", "2024-06-02T09:30:00.123456"];
+    const file = `name,code,batch,stock,active,starts_at\n${times.map((time, n) => `T,T-${n},1,1,yes,${time}\n`).join("")}`;
+    expect((await load("widgets/import", file)).body.responseObject).toEqual({ created: 2, updated: 0 });
+
+    const response = await fetch(`${api}/widgets?name=T&sort=code`);
+    const { responseObject } = (await response.json()) as any;
+    expect(responseObject.rows.map((row: any) => row.starts_at)).toEqual(times);
+    const [header, ...lines] = parseCsv(await exported("widgets/export?name=T&sort=code")).map(({ cells }) => cells);
+    expect(lines.map((cells) => cells[header.indexOf("starts_at")])).toEqual(times);
+    await schema.pool.query("DELETE FROM widgets WHERE name = 'T'");
   });
 
   it("updates the records that are there, in the file's columns only, and creates the others", async () => {

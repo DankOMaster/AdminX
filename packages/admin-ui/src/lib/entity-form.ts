@@ -24,18 +24,47 @@ export const isEditable = (field: EntityField) => !field.inputOptions.hidden && 
 export const takesTime = (field: EntityField) =>
   field.dbConfig.type === "timestamp" || field.dbConfig.type === "timestamptz";
 
+/**
+ * Whether the field's times have no time zone. A timestamp is what a clock on the wall shows, the same for every
+ * reader, so it's never converted. A timestamptz is an instant, which each reader sees in their own time zone.
+ */
+export const isWallClock = (field: EntityField) => field.dbConfig.type === "timestamp";
+
+/**
+ * A wall-clock time as a Date whose UTC parts are the ones written, so that no time zone's rules change them. An offset
+ * is dropped, as Postgres drops it. An invalid Date when the value isn't a time.
+ */
+export const wallClockDate = (value: string) => {
+  const [day, time = "00:00"] = value.split("T");
+  return new Date(`${day}T${time.replace(/(?:Z|[+-]\d{2}:?\d{2})$/, "")}Z`);
+};
+
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-/** A stored date or date-time as a date input's value, in the browser's time zone. */
-const toDateInputValue = (field: EntityField, value: string) => {
+/** A stored date or date-time as a date input's value: a timestamp as it is, an instant in the browser's time zone. */
+export const toDateInputValue = (field: EntityField, value: string) => {
   if (!takesTime(field) && DATE_ONLY.test(value)) return value;
+  if (isWallClock(field)) {
+    const date = wallClockDate(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 16);
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   return takesTime(field) ? `${day}T${pad(date.getHours())}:${pad(date.getMinutes())}` : day;
+};
+
+/**
+ * What a date and time input holds as the API takes it: a timestamp as it is, and an instant in UTC, converted from the
+ * browser's time zone. Undefined when it isn't a date and time.
+ */
+export const fromDateTimeInput = (field: EntityField, text: string) => {
+  const date = isWallClock(field) ? wallClockDate(text) : new Date(text);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return isWallClock(field) ? text : date.toISOString();
 };
 
 /**
@@ -123,9 +152,7 @@ const valueSchema = (field: EntityField): z.ZodType => {
       return z.string().transform((text, ctx) => {
         if (!text) return empty(ctx);
         if (!takesTime(field)) return DATE_ONLY.test(text) ? text : fail(ctx, "Enter a date");
-        // A datetime-local value has no time zone, so the browser's applies.
-        const date = new Date(text);
-        return Number.isNaN(date.getTime()) ? fail(ctx, "Enter a date and time") : date.toISOString();
+        return fromDateTimeInput(field, text) ?? fail(ctx, "Enter a date and time");
       });
 
     case "json":

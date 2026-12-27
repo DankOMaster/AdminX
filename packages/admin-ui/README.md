@@ -218,7 +218,8 @@ Below the cards are links to the API docs (in a new tab), to Connect an AI clien
 | `select` field | the option's label |
 | `multi-select` field | the options' labels, separated by commas |
 | `date` column | the day in the reader's locale, such as Sep 13, 2019. It's a calendar day, so it's read in UTC. |
-| `timestamp` or `timestamptz` column | the date and time in the reader's locale and time zone |
+| `timestamp` column | the date and time in the reader's locale, as they're stored. They have no time zone, so nothing is converted. |
+| `timestamptz` column | the date and time in the reader's locale and time zone |
 | `true`, `false` | `true`, `false` |
 | object or array | JSON |
 | `null` | nothing |
@@ -258,7 +259,7 @@ A field with `inputOptions.hidden` never appears. A field with `inputOptions.rea
 | `select` | a menu of the `selectOptions`, plus "None" when the column is nullable | the chosen value, or `null` for None |
 | `select`, on a field with `references` | the [record picker](#the-record-picker) | the chosen record's id, or `null` for None |
 | `multi-select` | a checkbox for each option | the list of chosen values |
-| `date` | a date picker for a `date` column, and a date and time picker for `timestamp` and `timestamptz` | `YYYY-MM-DD`, or the date and time in UTC as ISO 8601, converted from the browser's time zone |
+| `date` | a date picker for a `date` column, and a date and time picker for `timestamp` and `timestamptz` | `YYYY-MM-DD` for a `date`. The date and time as entered for a `timestamp`, and converted from the browser's time zone to UTC for a `timestamptz`, both as ISO 8601. |
 | `json` | a monospaced text box | the parsed JSON |
 | `uuid` | a monospaced text box | the UUID |
 

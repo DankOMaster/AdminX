@@ -201,6 +201,8 @@ The admin panel's create form and edit dialog show an input for each field, chos
 
 Numbers must be JSON numbers, not strings: `{ "price": 120 }`, not `{ "price": "120" }`. Dates and times must be ISO 8601; [Dates and times](api.md#dates-and-times) lists the forms. A `date` column is returned as `YYYY-MM-DD` text, the same calendar day in every time zone.
 
+**`timestamp` or `timestamptz`?** A `timestamptz` is a moment, such as when an order was placed: the API returns it in UTC, and the admin panel shows it in each reader's time zone. A `timestamp` is a time on the clock, such as a shop opening at 09:30: everyone gets the time that was entered. When in doubt, use `timestamptz`.
+
 `saveOptions.validate` and `saveOptions.transform` get a `jsonb` value as parsed JSON, such as an array, not as text. Postgres doesn't keep the order of an object's keys in `jsonb`.
 
 Lists can be [sorted](api.md#listing) by every column except `jsonb` ones, and their search looks in the `char`, `varchar` and `text` columns. Both also work with the names of [related records](api.md#related-records).

@@ -301,8 +301,8 @@ const afterCondition = (keys: readonly OrderKey[], last: Array<string | null>, p
 export const EXPORT_BATCH = 2_000;
 
 /**
- * How an export reads times: as text, in the form that ISO 8601 gives them. As a JavaScript Date they'd lose their
- * microseconds and, without a time zone, move by the server's.
+ * How an export reads times: as text, in the form that ISO 8601 gives them. A TIMESTAMPTZ would lose its microseconds
+ * as a JavaScript Date. A TIMESTAMP gets the text that `queryTypes` returns for it, so files and responses agree.
  */
 const TIME_AS_TEXT: Partial<Record<IDbColumnType, (name: string) => string>> = {
   timestamp: (name) => `to_jsonb(${name}) #>> '{}'`,
