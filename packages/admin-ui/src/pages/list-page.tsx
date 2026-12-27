@@ -2,15 +2,15 @@ import { generateColumns } from "@/components/admin/datas/columns";
 import { DataTable, type SearchBox } from "@/components/admin/datas/data-table";
 import { FilterBar, readFilters, writeFilters } from "@/components/admin/datas/filters";
 import DeleteConfirmationDialog from "@/components/delete-confirmation-dialog";
+import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type Filters, type ListParams, getAllEntities } from "@/lib/api";
-import { deleteEntity } from "@/lib/api";
+import { type Filters, type ListParams, deleteEntity, exportUrl, getAllEntities } from "@/lib/api";
 import { useConfig, useEntity } from "@/lib/config";
 import { type Row, idOf, includeAllOf, nameOf } from "@/lib/records";
 import type { OnChangeFn, PaginationState, SortingState } from "@tanstack/react-table";
 import { type IEntity, describeDeletion, namedReferencesOf, searchesOf } from "adminxjs/entities";
-import { Plus, SearchX } from "lucide-react";
+import { Download, Plus, SearchX } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link, useParams } from "wouter";
@@ -38,7 +38,7 @@ export default function ListPage() {
 
 function EntityList({ entity }: { entity: IEntity }) {
   const entityName = entity.dbConfig.tableName;
-  const { entities } = useConfig();
+  const { entities, paths } = useConfig();
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: DEFAULT_PAGE_SIZE,
@@ -187,16 +187,25 @@ function EntityList({ entity }: { entity: IEntity }) {
   };
 
   const header = (
-    <div className="flex items-start justify-between gap-4 px-10 pt-6">
+    <div className="flex flex-wrap items-start justify-between gap-4 px-10 pt-6">
       <div>
         <h1 className="text-2xl font-bold">{pluralName}</h1>
         {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
       </div>
-      <Button asChild size="sm">
-        <Link href={createHref}>
-          <Plus className="mr-1 h-4 w-4" /> New {singularName.toLowerCase()}
-        </Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <ImportDialog entity={entity} onImported={reload} />
+        <Button asChild variant="outline" size="sm">
+          {/* The rows on every page of the list as it is, with its filters, search and order. */}
+          <a href={exportUrl(paths.api, entityName, params)} download={`${entityName}.csv`}>
+            <Download aria-hidden /> Export CSV
+          </a>
+        </Button>
+        <Button asChild size="sm">
+          <Link href={createHref}>
+            <Plus className="mr-1 h-4 w-4" /> New {singularName.toLowerCase()}
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 
@@ -240,7 +249,7 @@ function EntityList({ entity }: { entity: IEntity }) {
   ) : (
     <EmptyState
       title={`No ${pluralName.toLowerCase()} yet`}
-      text={`Create the first ${singularName.toLowerCase()}, or add records through the API or an AI agent.`}
+      text={`Create the first ${singularName.toLowerCase()}, import a CSV file, or add records through the API or an AI agent.`}
       action={
         <Button asChild size="sm">
           <Link href={createHref}>

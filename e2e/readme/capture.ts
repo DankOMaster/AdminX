@@ -141,6 +141,21 @@ const pictures: Array<{ name: string; size: Size; prepare: (page: Page) => Promi
     },
   },
   {
+    name: "import",
+    size: TALL,
+    prepare: async (page) => {
+      await openProducts(page);
+      await hideSidebar(page);
+      await page.getByRole("button", { name: "Import CSV" }).click();
+      const rows = ["name,price,category,in_stock", "Wall lamp,cheap,lighting,yes", "Corner sofa,-5,sofas,no"];
+      await page
+        .getByLabel("CSV file")
+        .setInputFiles({ name: "new-products.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\n")) });
+      await page.getByRole("button", { name: "Import", exact: true }).click();
+      await page.getByRole("alert").getByText("Price must be at least 0").waitFor();
+    },
+  },
+  {
     name: "definitions",
     size: WIDE,
     prepare: async (page) => {
