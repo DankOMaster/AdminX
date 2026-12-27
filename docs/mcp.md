@@ -121,6 +121,7 @@ Counts the rows that match `where` and `search`, as `<table>_list` takes them, a
 | `sort` | the grouped columns | Up to 5 keys, each `{ "by": …, "descending": … }`, where `by` is `count`, a grouped column, or a function of a column such as `sum.price`. |
 | `include` | none | Related records of the grouped columns, to put into each group: `["doctor"]` when grouped by `doctor_id` |
 | `limit` | 100 | The most groups to return, up to 1000. |
+| `timeZone` | the database's | An IANA time zone, such as `"Asia/Kathmandu"`, in which the date periods of `timestamptz` columns begin and end. An unknown one is an error. Only entities with date columns have it. |
 
 The result is `{ groups, hasMore }`. Each group has `group`, the grouped columns and their values (a period is its first day, such as `"2026-12-01"`), `count`, and `sum`, `avg`, `min` and `max` when asked for. [Aggregating](api.md#aggregating) in the API guide has the details.
 

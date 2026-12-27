@@ -19,7 +19,7 @@ Find where the entities are registered: the `adminx.config.ts` (or `.js`, `.mjs`
 - **Key and table name:** plural, such as `products` or `blogPosts`; the table is its snake_case form. Check the config so it isn't already taken.
 - **Names:** a one-line `display.description`. AdminX derives `display.pluralName` and `singularName` from the key; set them only when the guess is wrong, such as "People" and "Person".
 - **Timestamps:** `dbConfig.timestamps: true`, unless the user says the rows don't need them.
-- **Fields:** one field per piece of data, each with a key (camelCase or snake_case) and a column type. AdminX adds the `id` uuid primary key, the snake_case column names, the labels and the input types. Don't name a column `page`, `sort`, `search`, `include`, `limit`, `sum`, `avg`, `min` or `max`, which are list and aggregate parameters.
+- **Fields:** one field per piece of data, each with a key (camelCase or snake_case) and a column type. AdminX adds the `id` uuid primary key, the snake_case column names, the labels and the input types. Don't name a column `page`, `sort`, `search`, `include`, `limit`, `sum`, `avg`, `min`, `max` or `timeZone`, which are list and aggregate parameters.
 
 Infer what the domain obviously needs, and no more:
 

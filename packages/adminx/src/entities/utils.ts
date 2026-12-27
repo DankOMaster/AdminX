@@ -43,6 +43,11 @@ const columnsOfTypes = (entity: IEntity, types: ReadonlySet<IDbColumnType>): str
 /** The date and timestamp columns: an aggregate can group them by year, quarter, month, week or day. */
 export const dateColumns = (entity: IEntity): string[] => columnsOfTypes(entity, DATE_TIME_TYPES);
 
+const INSTANT_TYPES: ReadonlySet<IDbColumnType> = new Set(["timestamptz"]);
+
+/** The columns that hold instants: which day, or other period, one falls in depends on the time zone. */
+export const instantColumns = (entity: IEntity): string[] => columnsOfTypes(entity, INSTANT_TYPES);
+
 /** The ways an aggregate can summarize a column, besides counting the rows. */
 export const AGGREGATE_FUNCTIONS = ["sum", "avg", "min", "max"] as const;
 export type AggregateFunction = (typeof AGGREGATE_FUNCTIONS)[number];

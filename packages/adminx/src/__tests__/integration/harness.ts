@@ -59,6 +59,7 @@ export const serve = async (pool: Pool, config: AppConfig) => {
 
   return {
     handler,
+    baseUrl,
     get: (path: string) => request("GET", path),
     post: (path: string, body: unknown) => request("POST", path, body),
     patch: (path: string, body: unknown) => request("PATCH", path, body),
