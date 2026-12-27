@@ -68,6 +68,9 @@ const SQL_WORDS = new Set([
   "OFFSET",
   "GROUP",
   "AS",
+  "AT",
+  "TIME",
+  "ZONE",
   "IN",
   "LEFT",
   "JOIN",
@@ -354,6 +357,7 @@ type AggregateArgs = {
   functions?: Partial<Record<AggregateFunction, string[]>>;
   sort?: Array<{ by: string; descending?: boolean }>;
   limit?: unknown;
+  timeZone?: unknown;
   extra?: Array<[string, unknown]>;
 };
 type Body = Record<string, unknown>;
@@ -418,7 +422,7 @@ const rest: Surface = {
     ]);
     return restCall("GET", `${entity.dbConfig.tableName}?${query}`);
   },
-  aggregate: (entity, { filters, search, include, groupBy, functions = {}, sort, limit, extra = [] }) => {
+  aggregate: (entity, { filters, search, include, groupBy, functions = {}, sort, limit, timeZone, extra = [] }) => {
     const query = new URLSearchParams([
       ...restFilters(filters),
       ...restParams([
@@ -428,6 +432,7 @@ const rest: Surface = {
         ...Object.entries(functions).map(([fn, columns]): [string, string] => [fn, columns.join(",")]),
         ["sort", sort?.map(({ by, descending }) => `${descending ? "-" : ""}${by}`).join(",")],
         ["limit", limit],
+        ["timeZone", timeZone],
         ...extra,
       ]),
     ]);
@@ -486,10 +491,10 @@ const mcp: Surface = {
         extra,
       ),
     ),
-  aggregate: (entity, { filters, search, include, groupBy, functions, sort, limit, extra }) =>
+  aggregate: (entity, { filters, search, include, groupBy, functions, sort, limit, timeZone, extra }) =>
     mcpCall(
       `${entity.dbConfig.tableName}_aggregate`,
-      toolArguments({ where: mcpWhere(filters), search, include, groupBy, ...functions, sort, limit }, extra),
+      toolArguments({ where: mcpWhere(filters), search, include, groupBy, ...functions, sort, limit, timeZone }, extra),
     ),
   get: (entity, id, include) => mcpCall(`${entity.dbConfig.tableName}_get`, toolArguments({ id, include })),
   create: (entity, body) => mcpCall(`${entity.dbConfig.tableName}_create`, body),
@@ -769,7 +774,7 @@ describe.each([rest, mcp])("$name", (surface) => {
       SLOW,
     );
 
-    it("bind hostile text in text filters and in search", async () => {
+    it("bind hostile text in text filters and in search, and refuse NUL bytes", async () => {
       for (const text of HOSTILE) {
         const filters: Filter[] = [
           { column: "label", operator: "eq", value: text },
@@ -782,8 +787,12 @@ describe.each([rest, mcp])("$name", (surface) => {
           await surface.list(EVERY, { filters, search: text }),
           await surface.aggregate(EVERY, { filters, search: text }),
         ]) {
-          expectOk(EVERY, outcome);
-          expectBound(outcome, text, [text, TEXT], `%${escapeLike(text)}%`, `%${escapeLike(text.trim())}%`);
+          if (text.includes("\0")) {
+            expectRefused(outcome);
+          } else {
+            expectOk(EVERY, outcome);
+            expectBound(outcome, text, [text, TEXT], `%${escapeLike(text)}%`, `%${escapeLike(text.trim())}%`);
+          }
         }
       }
     });
@@ -861,9 +870,13 @@ describe.each([rest, mcp])("$name", (surface) => {
             await surface.list(entity, { search: text }),
             await surface.aggregate(entity, { search: text }),
           ]) {
-            expectOk(entity, outcome);
-            expectBound(outcome, `%${escapeLike(text.trim())}%`);
-            expect(outcome.queries[0].text).toContain(' IN (SELECT "r"."id" FROM ');
+            if (text.includes("\0")) {
+              expectRefused(outcome);
+            } else {
+              expectOk(entity, outcome);
+              expectBound(outcome, `%${escapeLike(text.trim())}%`);
+              expect(outcome.queries[0].text).toContain(' IN (SELECT "r"."id" FROM ');
+            }
           }
         }
       }
@@ -1052,6 +1065,16 @@ describe.each([rest, mcp])("$name", (surface) => {
       }
     });
 
+    it("binds the time zone, and refuses anything that isn't the name of one", async () => {
+      const groupBy = [{ column: "happened_at", interval: "day" }];
+      const outcome = await surface.aggregate(EVERY, { groupBy, timeZone: "Asia/Kathmandu" });
+      expectOk(EVERY, outcome);
+      expectBound(outcome, "Asia/Kathmandu");
+      for (const timeZone of [...HOSTILE, ...LONG, `Asia/${MARKER}'`, "+05:45", "CET"]) {
+        expectRefused(await surface.aggregate(EVERY, { groupBy, timeZone }));
+      }
+    });
+
     it("refuses group-by columns, intervals, function columns and sort keys it doesn't have", async () => {
       for (const name of [...HOSTILE, ...LONG, ...LOOKALIKE_NAMES]) {
         expectRefused(await surface.aggregate(EVERY, { groupBy: [{ column: name }] }));
@@ -1109,9 +1132,13 @@ describe.each([rest, mcp])("$name", (surface) => {
           await surface.delete(CODES, text),
         ]) {
           expectSafe(CODES, outcome);
-          // MCP takes ids of a varchar's length only; REST reads them from the path.
-          if (text.length <= 255 || surface === rest) expectOk(CODES, outcome);
-          if (outcome.result === "ok") expectBound(outcome, text);
+          if (text.includes("\0")) {
+            expectRefused(outcome);
+          } else {
+            // MCP takes ids of a varchar's length only; REST reads them from the path.
+            if (text.length <= 255 || surface === rest) expectOk(CODES, outcome);
+            if (outcome.result === "ok") expectBound(outcome, text);
+          }
         }
       }
     });
@@ -1126,21 +1153,30 @@ describe.each([rest, mcp])("$name", (surface) => {
       }
     });
 
-    it("bind hostile text in text and JSON columns", async () => {
+    it("bind hostile text in text and JSON columns, and refuse NUL bytes", async () => {
       for (const text of HOSTILE) {
         const details = { [text]: [text], nested: { [text]: text } };
         const body = { ...sampleBody(EVERY), label: text, notes: text, details };
         const created = await surface.create(EVERY, body);
-        expectOk(EVERY, created);
-        expectBound(created, text.trim(), text, JSON.stringify(details));
         const updated = await surface.update(EVERY, UUID, { label: text, notes: text, details });
-        expectOk(EVERY, updated);
-        expectBound(updated, text.trim(), text, JSON.stringify(details), UUID);
+        if (text.includes("\0")) {
+          expectRefused(created);
+          expectRefused(updated);
+        } else {
+          expectOk(EVERY, created);
+          expectBound(created, text.trim(), text, JSON.stringify(details));
+          expectOk(EVERY, updated);
+          expectBound(updated, text.trim(), text, JSON.stringify(details), UUID);
+        }
       }
       for (const character of HOSTILE_CHARACTERS) {
         const outcome = await surface.create(EVERY, { ...sampleBody(EVERY), initial: character });
-        expectOk(EVERY, outcome);
-        expectBound(outcome, character);
+        if (character === "\0") {
+          expectRefused(outcome);
+        } else {
+          expectOk(EVERY, outcome);
+          expectBound(outcome, character);
+        }
       }
     });
 
@@ -1208,8 +1244,12 @@ describe.each([rest, mcp])("$name", (surface) => {
               await surface.list(EVERY, { filters, search: text }),
               await surface.aggregate(EVERY, { filters, search: text }),
             ]) {
-              expectOk(EVERY, outcome);
-              expectBound(outcome, text, [text, TEXT], `%${escapeLike(text)}%`, `%${escapeLike(text.trim())}%`);
+              if (text.includes("\0")) {
+                expectRefused(outcome);
+              } else {
+                expectOk(EVERY, outcome);
+                expectBound(outcome, text, [text, TEXT], `%${escapeLike(text)}%`, `%${escapeLike(text.trim())}%`);
+              }
             }
           }),
           RUNS,
@@ -1247,11 +1287,16 @@ describe.each([rest, mcp])("$name", (surface) => {
           fc.asyncProperty(hostileText, async (text) => {
             const details = { [text]: text };
             const created = await surface.create(EVERY, { ...sampleBody(EVERY), label: text, notes: text, details });
-            expectOk(EVERY, created);
-            expectBound(created, text.trim(), text, JSON.stringify(details));
             const updated = await surface.update(CODES, text, { meaning: text });
-            expectOk(CODES, updated);
-            expectBound(updated, text);
+            if (text.includes("\0")) {
+              expectRefused(created);
+              expectRefused(updated);
+            } else {
+              expectOk(EVERY, created);
+              expectBound(created, text.trim(), text, JSON.stringify(details));
+              expectOk(CODES, updated);
+              expectBound(updated, text);
+            }
             expectRefused(await surface.get(EVERY, text));
           }),
           RUNS,

@@ -319,7 +319,7 @@ const entityTools = (entity: IEntity, entities: readonly IEntity[], crudService:
         },
         // The schema has search, include and the functions only when the entity has columns they take, which is why
         // their types are unknown here.
-        async ({ where, search, include, groupBy, sum, avg, min, max, sort, limit }) =>
+        async ({ where, search, include, groupBy, sum, avg, min, max, sort, limit, timeZone }) =>
           respond(
             await crudService.aggregate(entity, {
               filters: where as Row | undefined,
@@ -332,6 +332,7 @@ const entityTools = (entity: IEntity, entities: readonly IEntity[], crudService:
               max: max as string[] | undefined,
               sort: sort as AggregateQuery["sort"],
               limit: limit as number,
+              timeZone: timeZone as string | undefined,
             }),
             (result: Row) => result,
           ),

@@ -17,6 +17,7 @@ import {
   dateColumns,
   getPrimaryKeyField,
   hasGeneratedPrimaryKey,
+  instantColumns,
   isAutoTimestamp,
   isMultiSelect,
   sortNames,
@@ -140,6 +141,7 @@ const entitySection = (
   const numbers = aggregateColumns(entity, "sum");
   const ranged = aggregateColumns(entity, "min");
   const dates = dateColumns(entity);
+  const instants = instantColumns(entity);
 
   const lines = [
     `## ${pluralName}`,
@@ -193,6 +195,11 @@ const entitySection = (
     "### Aggregating",
     "",
     `- ${code("groupBy")} takes up to ${MAX_GROUP_KEYS} columns separated by commas, from ${sortableColumns(entity).map(code).join(", ")}${dates.length ? `. A date column can be grouped by period, such as ${code(`${dates[0]}:month`)}, with ${code("year")}, ${code("quarter")}, ${code("month")}, ${code("week")} or ${code("day")}` : ""}. Without it, the whole table is one group.`,
+    ...(instants.length
+      ? [
+          `- ${code("timeZone")}, an IANA name such as ${code("Asia/Kathmandu")}, sets the time zone of the periods of ${instants.map(code).join(", ")}. Without it, they follow the database's.`,
+        ]
+      : []),
     ...(numbers.length
       ? [
           `- ${code("sum")} and ${code("avg")} take number columns separated by commas: ${numbers.map(code).join(", ")}.`,

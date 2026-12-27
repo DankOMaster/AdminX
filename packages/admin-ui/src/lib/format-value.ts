@@ -1,11 +1,23 @@
-import { type EntityField, takesTime } from "@/lib/entity-form";
+import { type EntityField, isWallClock, takesTime, wallClockDate } from "@/lib/entity-form";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const wallClockFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
 
-/** A date in the reader's locale. A date-only value is a calendar day, so it's read and shown in UTC. */
+/**
+ * A date in the reader's locale. Only an instant is converted to the reader's time zone: a date-only value is a calendar
+ * day, and a timestamp has no time zone, so both are read and shown in UTC.
+ */
 const formatDate = (field: EntityField, value: string) => {
+  if (isWallClock(field)) {
+    const date = wallClockDate(value);
+    return Number.isNaN(date.getTime()) ? value : wallClockFormat.format(date);
+  }
   const dateOnly = !takesTime(field) && DATE_ONLY.test(value);
   const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(date.getTime())) return value;

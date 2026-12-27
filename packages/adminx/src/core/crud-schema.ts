@@ -64,6 +64,20 @@ export const describeField = (field: EntityField, entities: readonly IEntity[] =
 /** The text, ending with a full stop. */
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
+// Postgres can't store U+0000 in text or jsonb, so refuse it here rather than letting the database fail with a 500.
+const NO_NUL_ERROR = "Can't contain a NUL character (U+0000)";
+
+/** True when a value is a string with U+0000, or a JSON array/object holding one in any string or key. */
+const hasNul = (value: unknown, seen = new Set<object>()): boolean => {
+  if (typeof value === "string") return value.includes("\0");
+  if (value === null || typeof value !== "object" || seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) return value.some((item) => hasNul(item, seen));
+  return Object.entries(value).some(([key, entry]) => key.includes("\0") || hasNul(entry, seen));
+};
+
+export const noNulString = () => z.string().refine((value) => !value.includes("\0"), { error: NO_NUL_ERROR });
+
 // ISO 8601 only, checked here rather than left to Postgres: it reads other formats, such as 01/02/2024, by its
 // DateStyle setting, and refuses some only after a query has run.
 const isoDate = () => z.iso.date({ error: "Invalid date. Use YYYY-MM-DD, such as 2025-01-31" });
@@ -111,7 +125,10 @@ const valueSchema = (field: EntityField): z.ZodType => {
     case "char":
     case "varchar":
     case "text":
-      return maxLength === undefined ? z.string() : z.string().max(maxLength);
+      return (maxLength === undefined ? z.string() : z.string().max(maxLength)).refine(
+        (value) => !value.includes("\0"),
+        { error: NO_NUL_ERROR },
+      );
     case "smallint":
     case "integer":
       return range ? z.number().int().min(range[0]).max(range[1]) : z.number().int();
@@ -127,7 +144,10 @@ const valueSchema = (field: EntityField): z.ZodType => {
     case "uuid":
       return z.guid().openapi({ format: "uuid" });
     case "jsonb":
-      return z.unknown().refine((value) => value !== undefined, { message: "Required" });
+      return z
+        .unknown()
+        .refine((value) => value !== undefined, { message: "Required" })
+        .refine((value) => !hasNul(value), { error: NO_NUL_ERROR });
     default:
       throw new Error(`unsupported type: ${type}`);
   }
@@ -218,7 +238,7 @@ const queryValueSchema = (field: EntityField): z.ZodType => {
     case "jsonb":
       return z.never(); // compared with `has` and `null` only, which take their own values
     default:
-      return z.string();
+      return noNulString();
   }
 };
 
@@ -319,13 +339,14 @@ const OPERATOR_HINTS: Record<FilterOperator, string> = {
 /** An option of a select or multi-select field. */
 const optionSchema = (field: EntityField) => {
   const values = optionValues(field);
-  return values ? z.enum(values) : z.string();
+  return values ? z.enum(values) : noNulString();
 };
 
 const containsSchema = () =>
   z
     .string()
     .max(MAX_SEARCH_LENGTH)
+    .refine((value) => !value.includes("\0"), { error: NO_NUL_ERROR })
     .transform((text) => text || undefined);
 
 /** A list in the query string: `role[in]=admin,user`, or `role[in]=admin&role[in]=user` for values with commas. */
@@ -544,6 +565,7 @@ export const searchShape = (entity: IEntity, entities: readonly IEntity[]): { se
     .string()
     .trim()
     .max(MAX_SEARCH_LENGTH)
+    .refine((value) => !value.includes("\0"), { error: NO_NUL_ERROR })
     .transform((text) => text || undefined)
     .optional()
     .describe(`Case-insensitive text that ${places.join("; ")}. Empty text matches every row.`);

@@ -184,6 +184,9 @@ curl -g 'http://localhost:8080/api/books/aggregate?groupBy=genre&sum=price&avg=p
 
 # Users created each month
 curl 'http://localhost:8080/api/users/aggregate?groupBy=created_at:month'
+
+# Users created each day, as days go in Kathmandu
+curl 'http://localhost:8080/api/users/aggregate?groupBy=created_at:day&timeZone=Asia/Kathmandu'
 ```
 
 ```json
@@ -208,15 +211,18 @@ curl 'http://localhost:8080/api/users/aggregate?groupBy=created_at:month'
 | `min`, `max` | none | Numeric and date columns whose lowest or highest value each group reports. |
 | `sort` | the grouped columns | `count`, a grouped column, or a function of a column such as `sum.price`, separated by commas, each prefixed with `-` to sort descending. Sorting by a function computes it even if you didn't ask for it. Groups are then ordered by the grouped columns. |
 | `limit` | `100` | The most groups to return, up to 1000. `hasMore` is `true` when there are more. |
+| `timeZone` | the database's | An IANA time zone, such as `Asia/Kathmandu`, `Europe/London` or `UTC`, in which the date periods of `timestamptz` columns begin and end. |
 | `include` | none | [Related records](#related-records) that the grouped columns refer to, to put into each group, as in `?groupBy=doctor_id&include=doctor`. |
 | filters and `search` | none | As in the [list](#filters). |
 
 - Each group has `group`, the grouped columns and their values, with the included records next to them, and `count`, its number of rows. `sum`, `avg`, `min` and `max` appear when asked for, each an object of columns and values. A function of a column with no values in the group is `null`.
 - Rows with an empty grouped column form a group of their own, whose value is `null`.
-- Date periods follow the database's time zone, which is UTC unless you change it. Weeks start on Monday.
+- Date periods follow the database's time zone, which is UTC unless you change it, or `timeZone` for a `timestamptz` column, daylight saving time included. Weeks start on Monday.
+- `date` and `timestamp` columns have no time zone, so `timeZone` leaves them as they are. It doesn't change how [filters](#dates-and-times) are read either: give their times an offset, as in `created_at[gte]=2026-01-31T00:00:00%2B05:45`.
+- A `timeZone` is `UTC` or a name with an area. An unknown one returns 400, and so do offsets such as `+05:45` and abbreviations such as `CET`, which Postgres reads differently. Only entities with date columns take it.
 - An unknown column, a function of a column it doesn't apply to, or a period on a column that isn't a date returns 400 and says what would work: `Invalid input: sum.0: Invalid enum value. Expected 'price' | 'pages', received 'title'`.
 - Entities without numeric columns don't take `sum` or `avg`, and those without numeric or date columns don't take `min` or `max`.
-- A column named `groupBy`, `sum`, `avg`, `min`, `max`, `sort`, `limit`, `search` or `include` can't be filtered here, because the parameter of that name takes precedence.
+- A column named `groupBy`, `sum`, `avg`, `min`, `max`, `sort`, `limit`, `search`, `include` or `timeZone` can't be filtered here, because the parameter of that name takes precedence.
 
 Over MCP, the same aggregate is the [`<table>_aggregate`](mcp.md#table_aggregate) tool.
 
@@ -230,7 +236,7 @@ A column with [`references`](entities.md#relations) takes the id of a record tha
 
 Entities with [timestamps](entities.md#timestamps) also return `created_at` and `updated_at`. The database sets them, so request bodies can't: `POST` and `PATCH` drop them like any other unknown property.
 
-A `date` column comes back as `YYYY-MM-DD` text, such as `"2019-09-13"`, the same calendar day whatever the server's time zone. A `timestamptz` column comes back as an ISO 8601 date-time in UTC, such as `"2026-12-20T06:45:00.000Z"`.
+A `date` column comes back as `YYYY-MM-DD` text, such as `"2019-09-13"`, the same calendar day whatever the server's time zone. A `timestamp` column comes back as it's stored, without an offset, such as `"2026-12-20T09:30:00"`. A `timestamptz` column comes back as an ISO 8601 date-time in UTC, such as `"2026-12-20T06:45:00.000Z"`.
 
 ### Dates and times
 
@@ -243,7 +249,7 @@ Dates and times are ISO 8601, in request bodies, filters and MCP tools alike. An
 
 - Days that don't exist, such as `2024-02-30`, are refused, and so are other formats, such as `01/02/2024`, which Postgres would read as January or February depending on its `DateStyle` setting.
 - A `timestamptz` without an offset is read in the database session's time zone (Postgres's `TimeZone` setting). Send `Z` or an offset to be sure.
-- A `timestamp` column has no time zone: Postgres drops an offset you send with one, and stores `2025-01-31T09:30:00+05:45` as 09:30.
+- A `timestamp` column has no time zone, like a clock on the wall: the time you send is the time that's stored and returned, whatever the time zone of the server or the database. Postgres drops an offset you send with one, and stores `2025-01-31T09:30:00+05:45` as 09:30. For a moment in time, such as when an order was placed, use `timestamptz`.
 
 [entities.md](entities.md#column-types) lists what each column type accepts.
 

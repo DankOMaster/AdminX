@@ -313,8 +313,8 @@ When only you can decide something, such as what the existing rows get in a new 
 | `float` | `DOUBLE PRECISION` | any number | `number` |
 | `boolean` | `BOOLEAN` | `true` or `false` | `checkbox` |
 | `date` | `DATE` | a date, such as `2026-12-24` | `date` |
-| `timestamp` | `TIMESTAMP` | a date and time | `date` |
-| `timestamptz` | `TIMESTAMPTZ` | a date and time, such as `2026-12-24T09:30:00Z` | `date` |
+| `timestamp` | `TIMESTAMP` | a date and time without a time zone, such as `2026-12-24T09:30:00` | `date` |
+| `timestamptz` | `TIMESTAMPTZ` | a moment in time, such as `2026-12-24T09:30:00Z` | `date` |
 | `uuid` | `UUID` | a UUID, such as another record's id | `uuid`, or a list of the records with `references` |
 | `jsonb` | `JSONB` | any JSON, or a list of options | `json`, or `multi-select` with `selectOptions` |
 
@@ -397,7 +397,7 @@ claude mcp add --transport http adminx http://localhost:8080/mcp
 | --- | --- | --- |
 | `describe_entities` | Lists every entity with its fields, types, rules, relations, filters and tools. Agents call it first. | nothing |
 | `products_list` | Finds records | `where`, `search`, `sort`, `limit`, `offset` |
-| `products_aggregate` | Counts records, and sums, averages or finds the lowest and highest values, in groups or by year, quarter, month, week or day | `where`, `search`, `groupBy`, `sum`, `avg`, `min`, `max`, `sort`, `limit` |
+| `products_aggregate` | Counts records, and sums, averages or finds the lowest and highest values, in groups or by year, quarter, month, week or day | `where`, `search`, `groupBy`, `sum`, `avg`, `min`, `max`, `sort`, `limit`, `timeZone` |
 | `products_get` | Gets one record | `id` |
 | `products_create` | Creates a record | the record's fields |
 | `products_update` | Changes some fields of a record | `id`, `changes` |
@@ -552,7 +552,7 @@ GET /api/products?category=lighting&price[lt]=150&search=lamp&sort=-price&page=1
 
 ### Count and total them
 
-`/aggregate` takes the same filters and search, and answers with one row per group. `groupBy` takes up to three columns, and dates by `year`, `quarter`, `month`, `week` or `day`. `sum`, `avg`, `min` and `max` take columns, `sort` orders the groups, `limit` caps them, and `include` adds the record that a grouped column refers to:
+`/aggregate` takes the same filters and search, and answers with one row per group. `groupBy` takes up to three columns, and dates by `year`, `quarter`, `month`, `week` or `day`. `sum`, `avg`, `min` and `max` take columns, `sort` orders the groups, `limit` caps them, and `include` adds the record that a grouped column refers to. `timeZone=Asia/Kathmandu` counts the days and other periods of `timestamptz` columns in that time zone:
 
 ```http
 GET /api/orders/aggregate?groupBy=status&sum=total&sort=-count

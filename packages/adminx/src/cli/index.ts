@@ -12,6 +12,7 @@ import { startServer } from "@/server";
 import { VERSION } from "@/version";
 import { dev } from "./dev";
 import { init } from "./init";
+import { formatListenError } from "./listen-error";
 import { isDefinitionError, loadConfig, loadEnv } from "./load";
 import { mcp } from "./mcp";
 import { migrate } from "./migrate";
@@ -98,7 +99,18 @@ const exit = (code: number) => {
 
 const start = async (cwd: string, values: Values) => {
   const loaded = await loadConfig(cwd, values.config);
-  const running = await startServer(loaded.config, { port: port(values.port), host: values.host });
+  const listenPort = port(values.port);
+  let running: Awaited<ReturnType<typeof startServer>>;
+  try {
+    running = await startServer(loaded.config, { port: listenPort, host: values.host });
+  } catch (error) {
+    const message = formatListenError(error, {
+      port: listenPort ?? loaded.config.server?.port ?? Number(process.env.PORT || 8080),
+      host: values.host ?? loaded.config.server?.host ?? process.env.HOST ?? "localhost",
+    });
+    if (message) throw new CliError(message);
+    throw error;
+  }
   const { url, handler } = running;
   const { paths, entities } = handler;
   const tables = entities.map((entity) => entity.dbConfig.tableName);
