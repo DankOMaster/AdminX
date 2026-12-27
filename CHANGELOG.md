@@ -26,6 +26,7 @@ All notable changes to AdminX are documented here. The format follows [Keep a Ch
 
 ### Changed
 
+- `adminx start` and `adminx dev` now print a clear, actionable message instead of a Node stack trace when the server can't listen (`EADDRINUSE`, `EACCES`, `EADDRNOTAVAIL`, `ENOTFOUND`) ([#134](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/134)).
 - **Breaking:** definitions with a list of `relations` are refused, with the `references` to write instead. AdminX never did anything with them. An empty list is still accepted. The types `IEntityRelation` and `IEntityRelationType` are gone ([#8](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/8)).
 - **Breaking:** `include` is a parameter of lists and aggregates now, so a column with that name can't be filtered in the query string ([#8](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/8)).
 - **Breaking:** date, timestamp and timestamptz values must be ISO 8601, in request bodies, filters and MCP tools: `YYYY-MM-DD` for dates, and a date with an optional time and offset for timestamps. Other formats, such as `01/02/2024`, got stored by the database's `DateStyle` setting (January 2 or February 1) and now get a 400 naming the field and the format, such as `published_on: Invalid date. Use YYYY-MM-DD, such as 2025-01-31`, before any query runs. Days that don't exist, such as `2024-02-30`, get the same 400 instead of Postgres's error. To upgrade, send ISO 8601; the admin panel already does ([#108](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/108)).
