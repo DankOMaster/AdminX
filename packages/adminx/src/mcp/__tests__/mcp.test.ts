@@ -133,6 +133,50 @@ describe.each(["2025", "2026-07-28"] as const)("MCP over HTTP, %s protocol", (pr
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("refuses a NUL character in text, JSON, search and text filters", async () => {
+    const NUL_ERROR = "Can't contain a NUL character (U+0000)";
+    const createdText = await client.callTool({
+      name: "books_create",
+      arguments: { title: "a\0b", genre: "technology", formats: ["paperback"], price: 45, in_print: true },
+    });
+    expect(createdText.isError).toBe(true);
+    expect(text(createdText)).toContain(`title: ${NUL_ERROR}`);
+
+    const createdJson = await client.callTool({
+      name: "books_create",
+      arguments: {
+        title: "SICP",
+        genre: "technology",
+        formats: ["paperback"],
+        price: 45,
+        in_print: true,
+        details: { a: "\0" },
+      },
+    });
+    expect(createdJson.isError).toBe(true);
+    expect(text(createdJson)).toContain(`details: ${NUL_ERROR}`);
+
+    const updated = await client.callTool({
+      name: "books_update",
+      arguments: { id: USER_ID, changes: { details: { "\0": "x" } } },
+    });
+    expect(updated.isError).toBe(true);
+    expect(text(updated)).toContain(`details: ${NUL_ERROR}`);
+
+    const searched = await client.callTool({ name: "books_list", arguments: { search: "a\0b" } });
+    expect(searched.isError).toBe(true);
+    expect(text(searched)).toContain(`search: ${NUL_ERROR}`);
+
+    const filtered = await client.callTool({
+      name: "books_list",
+      arguments: { where: { title: { contains: "a\0b" } } },
+    });
+    expect(filtered.isError).toBe(true);
+    expect(text(filtered)).toContain(NUL_ERROR);
+
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("rejects unknown fields instead of dropping them", async () => {
     const result = await client.callTool({
       name: "users_create",

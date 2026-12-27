@@ -209,6 +209,32 @@ describe("errors", () => {
     expect((await app.post("/api/widgets", widget({ kind: "z" }))).status).toBe(400);
   });
 
+  it("returns 400 for NUL characters in text, jsonb, search and text filters", async () => {
+    const NUL_ERROR = "Can't contain a NUL character (U+0000)";
+
+    const inText = await app.post("/api/widgets", widget({ name: "a\0b" }));
+    expect(inText.status).toBe(400);
+    expect(inText.body.responseObject.errors).toEqual([{ in: "body", path: ["name"], message: NUL_ERROR }]);
+
+    const inJsonValue = await app.post("/api/widgets", widget({ extra: { a: "\0" } }));
+    expect(inJsonValue.status).toBe(400);
+    expect(inJsonValue.body.responseObject.errors).toEqual([{ in: "body", path: ["extra"], message: NUL_ERROR }]);
+
+    const inJsonKey = await app.post("/api/widgets", widget({ extra: { "\0": "x" } }));
+    expect(inJsonKey.status).toBe(400);
+    expect(inJsonKey.body.responseObject.errors).toEqual([{ in: "body", path: ["extra"], message: NUL_ERROR }]);
+
+    const inSearch = await app.get("/api/widgets?search=a%00b");
+    expect(inSearch.status).toBe(400);
+    expect(inSearch.body.responseObject.errors).toEqual([{ in: "query", path: ["search"], message: NUL_ERROR }]);
+
+    const inFilter = await app.get("/api/widgets?name[contains]=a%00b");
+    expect(inFilter.status).toBe(400);
+    expect(inFilter.body.responseObject.errors).toEqual([
+      { in: "query", path: ["name", "contains"], message: NUL_ERROR },
+    ]);
+  });
+
   it("returns 404 for rows that don't exist", async () => {
     const missing = "00000000-0000-4000-8000-000000000000";
     expect((await app.get(`/api/widgets/${missing}`)).status).toBe(404);
