@@ -151,8 +151,10 @@ const entitySection = (
     "| --- | --- | --- |",
     `| GET | ${code(path)} | List ${pluralName.toLowerCase()}, a page at a time |`,
     `| GET | ${code(`${path}/aggregate`)} | Count ${pluralName.toLowerCase()} and total their columns, by group |`,
+    `| GET | ${code(`${path}/export`)} | Export ${pluralName.toLowerCase()} as CSV, with the list's filters, ${code("search")} and ${code("sort")} |`,
     `| GET | ${code(`${path}/:id`)} | Get ${withArticle(singularName.toLowerCase())} |`,
     `| POST | ${code(path)} | Create ${withArticle(singularName.toLowerCase())} (201) |`,
+    `| POST | ${code(`${path}/import`)} | Import ${pluralName.toLowerCase()} from a CSV file, all of them or none |`,
     `| PATCH | ${code(`${path}/:id`)} | Change some fields of ${withArticle(singularName.toLowerCase())} |`,
     `| DELETE | ${code(`${path}/:id`)} | Delete ${withArticle(singularName.toLowerCase())} |`,
     "",
@@ -240,7 +242,7 @@ export function generateReference(entities: EntitySource[], options: ReferenceOp
     "",
     "## Conventions",
     "",
-    `- Every response is JSON in the same envelope: ${code("{ success, message, responseObject, statusCode }")}.`,
+    `- Every response but an export is JSON in the same envelope: ${code("{ success, message, responseObject, statusCode }")}.`,
     `- Field names are column names. Send numbers and booleans as JSON values, dates as ${code("YYYY-MM-DD")} and date-times as ISO 8601 text.`,
     `- An invalid request gets a 400 whose ${code("responseObject.errors")} lists each problem as ${code("{ in, path, message }")}. A duplicate of a unique value gets a 409, and an unknown id a 404.`,
     ...(resolved.some((entity) => includeNames(entity, resolved).length)
@@ -248,6 +250,7 @@ export function generateReference(entities: EntitySource[], options: ReferenceOp
           "- A column that refers to another record holds its id. An id that no record has gets a 409, and so does deleting a record that others still need.",
         ]
       : []),
+    `- An import takes a CSV file as its body, with ${code("Content-Type: text/csv")} and the columns' names in the first row. ${code("?existing=update")} changes the records whose id is in the table already.`,
     "",
     "## Entities",
     "",

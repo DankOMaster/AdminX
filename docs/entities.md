@@ -45,6 +45,8 @@ export default defineConfig({ entities: [products] });
 
 `adminx dev` restarts when you save either file. AdminX creates the table at startup, serves `/api/<tableName>`, and the admin panel lists the entity in its sidebar.
 
+For tables that you have already, [`adminx pull`](existing-database.md) writes the definitions.
+
 ## In a JSON file
 
 A definition can also be a JSON file, which is easier for tools and AI agents to write and check, and needs no import. It's the same object as in `defineEntity`, with the same options and [defaults](#defaults):
@@ -262,7 +264,7 @@ The option adds two fields with `dbConfig.autoTimestamp`, which you can also put
 },
 ```
 
-`"create"` fills the column when the row is inserted, and `"update"` also refreshes it on every update. The column must be a `date`, `timestamp` or `timestamptz`.
+`"create"` fills the column when the row is inserted, and `"update"` also refreshes it on every update. The column must be a `date`, `timestamp` or `timestamptz`. It's required, unless `nullable` is `true`: that's for tables made by something else, whose rows may have no time in it.
 
 After you turn timestamps on for a table that already exists, run [`adminx migrate`](migrations.md) to add the columns: updates fail until they exist. The rows that are there get the current time in both.
 

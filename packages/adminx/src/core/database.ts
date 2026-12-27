@@ -45,16 +45,32 @@ export interface Database {
   readonly description: string;
 }
 
-const DATE_OID = types.builtins.DATE;
+/** The digits that every JavaScript number keeps. */
+const EXACT_DIGITS = 15;
+
+/** A number, or its text when a JavaScript number would change its value. */
+const toExactNumber = (value: string): number | string => {
+  const digits = value.replace(/[-.]/g, "").replace(/^0+/, "");
+  return digits.length > EXACT_DIGITS ? value : Number(value);
+};
 
 /**
- * A DATE is a calendar day, not an instant. node-postgres would turn it into a Date at the server's local midnight,
- * which serializes as the previous day in time zones ahead of UTC. Return the YYYY-MM-DD text instead. Set on each
- * query rather than globally, so the app's own queries and pools are left alone.
+ * How AdminX reads some types, where node-postgres does something else:
+ *
+ * - A DATE is a calendar day, not an instant. node-postgres would turn it into a Date at the server's local midnight,
+ *   which serializes as the previous day in time zones ahead of UTC. This returns the YYYY-MM-DD text instead.
+ * - BIGINT and NUMERIC, which tables that AdminX didn't make can have, are numbers, as their fields say. node-postgres
+ *   returns all of them as text.
  */
+const PARSERS = new Map<number, (value: string) => unknown>([
+  [types.builtins.DATE, (value) => value],
+  [types.builtins.INT8, toExactNumber],
+  [types.builtins.NUMERIC, toExactNumber],
+]);
+
+/** Set on each query rather than globally, so the app's own queries and pools are left alone. */
 export const queryTypes = {
-  getTypeParser: (oid: number, format?: any) =>
-    oid === DATE_OID ? (value: string) => value : types.getTypeParser(oid, format),
+  getTypeParser: (oid: number, format?: any) => PARSERS.get(oid) ?? types.getTypeParser(oid, format),
 };
 
 const isQueryable = (option: DatabaseOption): option is Queryable =>
