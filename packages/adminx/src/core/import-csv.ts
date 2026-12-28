@@ -11,6 +11,7 @@ import {
   hasGeneratedPrimaryKey,
   isAutoTimestamp,
   isMultiSelect,
+  storedDefault,
 } from "@/entities/utils";
 import { type Cell, CsvError, type CsvRow, fromSpreadsheet, parseCsv } from "./csv";
 import { type FieldErrors, ServiceResponse } from "./service-response";
@@ -69,7 +70,8 @@ const parseJson = (text: string): unknown => {
 
 /** A cell as the JSON value that the API takes for the column, or undefined when there's none. */
 const toValue = (field: EntityField, cell: Cell): unknown => {
-  const { type, nullable } = field.dbConfig;
+  const { type, nullable, default: value } = field.dbConfig;
+  if (cell === null && value !== undefined && !nullable) return undefined; // It gets the default.
   const isText = TEXT_TYPES.has(type);
   if (isText && field.inputOptions.type !== "select" && field.key !== "id") {
     // A spreadsheet can't tell empty text from no value, so an empty cell is text where there has to be a value.
@@ -165,8 +167,11 @@ export const readRecords = async (
     problems.push({ message: `To update records, the file needs their ${idColumn} column` });
   }
   for (const field of entity.fields) {
-    const { columnName, nullable } = field.dbConfig;
-    const isFilledIn = isAutoTimestamp(field) || (field === primaryKey && (update || hasGeneratedPrimaryKey(field)));
+    const { columnName, nullable, default: value } = field.dbConfig;
+    const isFilledIn =
+      value !== undefined ||
+      isAutoTimestamp(field) ||
+      (field === primaryKey && (update || hasGeneratedPrimaryKey(field)));
     if (nullable || isFilledIn || fields.includes(field)) continue;
     problems.push({ message: `The file has no column "${columnName}", and every record needs a value for it` });
   }
@@ -205,6 +210,12 @@ export const readRecords = async (
       continue;
     }
     const record = checked.data as Record<string, unknown>;
+    // An empty cell of a column that the file has. The service fills in the columns that it doesn't have.
+    for (const field of fields) {
+      if (field && record[field.dbConfig.columnName] === undefined) {
+        record[field.dbConfig.columnName] = storedDefault(field);
+      }
+    }
     const id = record[idColumn];
     const sameId = id === undefined ? undefined : rowOf.get(id);
     if (sameId !== undefined) problems.push({ row, column: idColumn, message: `Row ${sameId} has this id too` });

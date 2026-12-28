@@ -365,7 +365,8 @@ Every entity has an `id`, a UUID that Postgres generates. Define a field with th
 | `key` | The field's name. |
 | `dbConfig.type` | The column type, from the table above. |
 | `dbConfig.columnName` | The column, and the property in the API. Default: the key in snake_case. |
-| `dbConfig.nullable` | Lets the value be left out or `null`. Without it, a value is required. |
+| `dbConfig.nullable` | Lets the value be left out or `null`. Without it, a value is required, unless there's a `default`. |
+| `dbConfig.default` | What a new record gets when nobody gives it a value, such as `"todo"` or `false`. The field is then optional on create, and forms start with it. |
 | `dbConfig.unique` | Refuses a value that another record has, with a 409. |
 | `dbConfig.indexed` | Adds an index, for columns that are often filtered. |
 | `dbConfig.references` | The key of the entity whose record this column holds the id of. |

@@ -108,10 +108,12 @@ src/
     export-csv.ts        toCsv: rows as a CSV file, piece by piece
     import-csv.ts        readRecords: the records in a CSV file, or everything there is to correct
     sql.ts               quoteIdent, quoteExisting and escapeLike
+    literal.ts           literal: a value as SQL text, for DDL, which takes no parameters
     service-response.ts  the response envelope and the field error types
   migrate/               what it takes to make the tables match the definitions
     live-tables.ts       readLiveTables: the tables as they are in the database
     compare.ts           compareTables: the changes, their SQL, and what the rows have to allow
+    defaults.ts          reads the defaults that Postgres reports, and compares them with the definition's
     column-types.ts      how the values of one column type become another
     requests.ts          readRequests: the options --rename, --fill and --drop
     migration.ts         planMigration checks the rows, and applyMigration makes the changes
@@ -129,6 +131,7 @@ src/
     schema.ts            the definition format as a Zod schema, and as the JSON Schema in entity.schema.json
     shape.ts             checkShape: missing, unknown and misplaced properties, and what to write instead
     check.ts             findEntityProblems and EntityDefinitionError: every check run at startup
+    defaults.ts          defaultProblem: why a new record can't have a field's default
     rules.ts             the rules in saveOptions, such as min and pattern: brokenRules and describeRules
     references.ts        what entities refer to, what records are called, and what deleting one does
     columns.ts           what each column type holds, and isSearchable, isSortable and filterOperators
@@ -363,7 +366,7 @@ Two input types narrow it: a `select` on a text column takes one of its `selectO
 
 ### Create, update and list
 
-- **Create** takes every column except those the database sets (`autoTimestamp`). A generated primary key (uuid, integer or smallint) is optional, and every other column is required unless it's `nullable`. Keys that aren't columns are dropped.
+- **Create** takes every column except those the database sets (`autoTimestamp`). A generated primary key (uuid, integer or smallint) is optional, and every other column is required unless it's `nullable` or has a `default`, which `CrudService` fills in for REST, MCP and imports alike. The schema only says so, with the `default` keyword. Keys that aren't columns are dropped.
 - **Update** takes any of the create fields except the primary key, and at least one of them. The MCP tool parses it strictly, so an unknown key is an error rather than dropped.
 - **List** takes these query parameters. Any other parameter is a 400, so a typo can't silently match every row.
   - **Column filters:** a bare value matches exactly, and operators in brackets, such as `price[gte]=10`, compare in other ways ([the operators](../../docs/api.md#filters)). `parseQuery` turns the brackets into an object, and `filterSchema` reads a bare value as the column's default operator (`eq`, or `has` for a multi-select), so the handler always gets `{ price: { gte: 10 } }`. Values arrive as text and are parsed by column type: `true` or `false`, a whole number, a number, a UUID, or a date. `in` and `has` take at most 100 values, separated by commas or in repeated parameters. `filterOperators` in [`entities/columns.ts`](src/entities/columns.ts) decides which operators a column takes, and any other operator is a 400 that lists them. A column named like a list parameter can't be filtered.
@@ -659,6 +662,7 @@ const { baseUrl, close } = await listen(app);
 | [`aggregate-schema.test.ts`](src/core/__tests__/aggregate-schema.test.ts) | The aggregate query string and MCP input, and their messages | Parses sample input |
 | [`table-definition.test.ts`](src/core/__tests__/table-definition.test.ts) | Table and index DDL | Compares the SQL text |
 | [`sync-tables.test.ts`](src/core/__tests__/sync-tables.test.ts) | What AdminX creates at startup, and what it only logs | Passes a fake database, with tables from [`live.ts`](src/migrate/__tests__/live.ts) |
+| [`defaults.test.ts`](src/__tests__/defaults.test.ts) | Default values from the definition to the table, creates, imports, the API docs and the MCP tools | Calls the API with a fake database |
 | [`compare.test.ts`](src/migrate/__tests__/compare.test.ts) | Every change `adminx migrate` can make, its SQL, its checks and its messages | Compares definitions with tables from `live.ts` |
 | [`column-types.test.ts`](src/migrate/__tests__/column-types.test.ts) | Which column types hold each other's values, and which can become each other | Unit tests, over every column type |
 | [`migration.test.ts`](src/migrate/__tests__/migration.test.ts) | Checks, the lock, the transaction, and `toSql` | Passes a fake database |
@@ -695,6 +699,7 @@ The integration tests in [`src/__tests__/integration/`](src/__tests__/integratio
 | [`api.integration.test.ts`](src/__tests__/integration/api.integration.test.ts) | Tables and indexes, every column type, errors, filters and unknown keys |
 | [`json-entities.integration.test.ts`](src/__tests__/integration/json-entities.integration.test.ts) | An entity from a JSON file, its rules, and rows that a new rule would refuse |
 | [`related-records.integration.test.ts`](src/__tests__/integration/related-records.integration.test.ts) | `include`, and sorting and searching by the names of related records, over the API: every kind of id, tables that refer to themselves, pages, groups, and what's refused or deleted along |
+| [`defaults.integration.test.ts`](src/__tests__/integration/defaults.integration.test.ts) | Default values of every type: the same from the API, an import and the table itself, and in migrations and `adminx pull` |
 | [`references.integration.test.ts`](src/__tests__/integration/references.integration.test.ts) | Foreign keys: tables that refer to each other in any order, rows that keep one from being made, references that change, and tables that can't be referred to |
 | [`csv.integration.test.ts`](src/__tests__/integration/csv.integration.test.ts) | Exports and imports over the API: every column type there and back, batches, sorts, updates, sequences, and files that are refused |
 | [`pull.integration.test.ts`](src/__tests__/integration/pull.integration.test.ts) | `adminx pull` on tables that other tools made, and the API that its definitions give |

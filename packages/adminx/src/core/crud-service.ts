@@ -28,6 +28,7 @@ import {
   isAutoTimestamp,
   isOperatorObject,
   sortableColumns,
+  storedDefault,
 } from "@/entities/utils";
 import { type Logger, silentLogger } from "@/logger";
 import type { Database } from "./database";
@@ -415,26 +416,44 @@ const stillReferredTo = (entity: IEntity, entities: readonly IEntity[], { code, 
 };
 
 /**
+ * The values of a new record, with the definition's defaults where there are none. The table has the same defaults, for
+ * whatever else writes to it, but only once it's been migrated.
+ */
+const withDefaults = (entity: IEntity, data: Values): Values => {
+  const values = { ...data };
+  for (const field of entity.fields) {
+    const { columnName } = field.dbConfig;
+    if (values[columnName] === undefined) values[columnName] = storedDefault(field);
+  }
+  return values;
+};
+
+/**
  * These records as rows of the table, for a FROM. They go into one parameter as JSON, however many there are, and the
- * table's own column types read the values, so it doesn't matter how the table was made.
+ * table's own column types read the values, so it doesn't matter how the table was made. `given` are the columns that
+ * the file has. The others in `names` have a default, which is only for the records that are new.
  */
 const recordSet = (entity: IEntity, records: readonly ImportedRecord[], params: unknown[]) => {
+  const isGiven = ({ columnName }: EntityField["dbConfig"]) =>
+    records.some(({ values }) => values[columnName] !== undefined);
   const columns = entity.fields
     .filter((field) => !isAutoTimestamp(field))
     .map((field) => field.dbConfig)
-    .filter(({ columnName }) => records.some(({ values }) => values[columnName] !== undefined));
-  const rows = records.map(({ values }) =>
-    Object.fromEntries(
+    .filter((column) => isGiven(column) || column.default !== undefined);
+  const rows = records.map(({ values: data }) => {
+    const values = withDefaults(entity, data);
+    return Object.fromEntries(
       columns.map(({ columnName, type }) => {
         const value = values[columnName];
         // The schema has made JSON text of these, which is what a parameter for one value has to be.
         return [columnName, type === "jsonb" && typeof value === "string" ? JSON.parse(value) : value];
       }),
-    ),
-  );
+    );
+  });
   params.push(JSON.stringify(rows));
   return {
     names: columns.map(({ columnName }) => quoteIdent(columnName)),
+    given: columns.filter(isGiven).map(({ columnName }) => quoteIdent(columnName)),
     source: `jsonb_populate_recordset(NULL::${tableOf(entity)}, $${params.length}::jsonb)`,
   };
 };
@@ -452,8 +471,8 @@ const insertFrom = (entity: IEntity, names: readonly string[], source: string): 
  */
 const updateOrInsert = (entity: IEntity, records: readonly ImportedRecord[], params: unknown[]): string[] => {
   const id = quoteIdent(primaryKeyOf(entity));
-  const { names, source } = recordSet(entity, records, params);
-  const assignments = names.filter((name) => name !== id).map((name) => `${name} = "adminx_file".${name}`);
+  const { names, given, source } = recordSet(entity, records, params);
+  const assignments = given.filter((name) => name !== id).map((name) => `${name} = "adminx_file".${name}`);
   for (const { dbConfig } of entity.fields) {
     if (dbConfig.autoTimestamp === "update") assignments.push(`${quoteIdent(dbConfig.columnName)} = now()`);
   }
@@ -793,7 +812,7 @@ export class CrudService {
   }
 
   async create(entity: IEntity, data: Values) {
-    const entries = columnEntries(entity, data, { writable: true });
+    const entries = columnEntries(entity, withDefaults(entity, data), { writable: true });
     const sql = entries.length
       ? `INSERT INTO ${tableOf(entity)} (${entries.map(([column]) => quoteIdent(column)).join(", ")}) VALUES (${entries
           .map((_, i) => `$${i + 1}`)

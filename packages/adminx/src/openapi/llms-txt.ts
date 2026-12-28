@@ -82,6 +82,7 @@ export const generateLlmsTxt = (
         field.primaryKey && "primary key",
         field.unique && !field.primaryKey && "unique",
         field.nullable && "can be null",
+        field.default !== undefined && `${code(JSON.stringify(field.default))} by default`,
         field.references &&
           `the id of a record in ${field.references.table}, read with include=${field.references.include}`,
         field.options && `${field.multiple ? "a list of" : "one of"} ${field.options.join(", ")}`,

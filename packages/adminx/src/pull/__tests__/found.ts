@@ -44,6 +44,7 @@ export const otherTable = (
         required: false,
         filled: false,
         stamped: false,
+        default: null,
       })),
       indexes: indexes.some((index) => index.primary) ? indexes : [primary, ...indexes],
       foreignKeys: [],

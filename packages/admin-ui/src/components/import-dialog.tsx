@@ -28,9 +28,12 @@ type ImportDialogProps = {
 /** The API lists this many problems at most. */
 const MAX_PROBLEMS = 100;
 
-/** Whether each row of a file needs a value for a field, which Postgres doesn't fill in and which can't be empty. */
-const isNeeded = ({ key, dbConfig: { type, nullable, autoTimestamp } }: EntityField) =>
-  !nullable && !autoTimestamp && !(key === "id" && ["uuid", "integer", "smallint"].includes(type));
+/** Whether each row of a file needs a value for a field, which nothing else fills in and which can't be empty. */
+const isNeeded = ({ key, dbConfig: { type, nullable, autoTimestamp, default: value } }: EntityField) =>
+  !nullable &&
+  value === undefined &&
+  !autoTimestamp &&
+  !(key === "id" && ["uuid", "integer", "smallint"].includes(type));
 
 const columnsOf = (entity: IEntity, isWanted: (field: EntityField) => boolean) =>
   entity.fields.filter(isWanted).map(({ dbConfig }) => dbConfig.columnName);

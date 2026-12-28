@@ -27,6 +27,15 @@ import { toast } from "sonner";
 
 const COLUMN_TYPES = Object.keys(COLUMN_TYPE_LABELS) as IDbColumnType[];
 
+/** How to write a default, for the types where it isn't clear. */
+const DEFAULT_PLACEHOLDERS: Partial<Record<IDbColumnType, string>> = {
+  boolean: "None, or true or false",
+  date: "None, or a date like 2025-01-31",
+  timestamp: "None, or a time like 2025-01-31T09:30",
+  timestamptz: "None, or a time like 2025-01-31T09:30Z",
+  jsonb: "None, or JSON",
+};
+
 /** Select items can't have an empty value, so the choice to refer to nothing uses this one. */
 const NOTHING = "(nothing)";
 
@@ -578,6 +587,33 @@ export default function EntityGeneratorForm() {
                         placeholder="Enter name..."
                       />
                     </div>
+
+                    {/* A record can't be the default, because the definition doesn't know its id. */}
+                    {!field.dbConfig.references && (
+                      <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor={`field-${index}-default`} className="text-right">
+                          Default
+                        </Label>
+                        <div className="col-span-3">
+                          <Input
+                            id={`field-${index}-default`}
+                            // The draft keeps what was typed, and the code gets it as a value of the column's type.
+                            value={String(field.dbConfig.default ?? "")}
+                            onChange={(e) =>
+                              updateField(index, {
+                                ...field,
+                                dbConfig: { ...field.dbConfig, default: e.target.value },
+                              })
+                            }
+                            className={errors[`field-${index}-default`] ? "border-red-500" : ""}
+                            placeholder={DEFAULT_PLACEHOLDERS[field.dbConfig.type] ?? "None"}
+                          />
+                          {errors[`field-${index}-default`] && (
+                            <p className="text-red-500 text-sm mt-1">{errors[`field-${index}-default`]}</p>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Select Options section - only shown for select/multi-select fields */}
                     {!field.dbConfig.references && ["select", "multi-select"].includes(field.inputOptions.type) && (

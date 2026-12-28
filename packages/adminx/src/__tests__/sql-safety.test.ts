@@ -11,6 +11,7 @@ import { MAX_GROUP_KEYS } from "@/core/aggregate-schema";
 import { EXPORT_BATCH } from "@/core/crud-service";
 import { csvLine } from "@/core/csv";
 import { MAX_IDENTIFIER_LENGTH, escapeLike, isIdentifier } from "@/core/sql";
+import { generateTable } from "@/core/table-definition";
 import {
   COLUMN_INPUT_TYPES,
   FILTER_OPERATORS,
@@ -18,6 +19,7 @@ import {
   type IDbColumnType,
   type IEntity,
   defaultFilterOperator,
+  defineEntity,
   filterOperators,
   isSearchable,
   isSortable,
@@ -1360,6 +1362,25 @@ describe.each([rest, mcp])("$name", (surface) => {
       },
       SLOW,
     );
+  });
+});
+
+describe("a default in CREATE TABLE, which takes no parameters", () => {
+  it("is one literal, whatever text it is", () => {
+    const tableWith = (value: string) =>
+      generateTable(
+        defineEntity({ key: "notes", fields: [{ key: "text", dbConfig: { type: "text", default: value } }] }),
+      );
+    const [before, after] = tableWith("safe").split("'safe'");
+    for (const text of HOSTILE.filter((text) => !text.includes("\0"))) {
+      const sql = tableWith(text);
+      expect(sql.startsWith(before) && sql.endsWith(after), sql).toBe(true);
+      const literal = sql.slice(before.length, sql.length - after.length);
+      // Every quote inside it is doubled. So is every backslash, which only an E'' string can have.
+      expect(literal).toMatch(/^(?:'(?:[^'\\]|'')*'|E'(?:[^'\\]|''|\\\\)*')$/);
+      const inner = literal.replace(/^E?'/, "").slice(0, -1).replaceAll("''", "'");
+      expect(literal.startsWith("E") ? inner.replaceAll("\\\\", "\\") : inner).toBe(text);
+    }
   });
 });
 

@@ -24,6 +24,7 @@ const toCode = (entity: IEntity) =>
 const fieldFlags = (field: IEntity["fields"][number]) =>
   [
     field.dbConfig.nullable && "nullable",
+    field.dbConfig.default !== undefined && `${JSON.stringify(field.dbConfig.default)} by default`,
     field.dbConfig.unique && "unique",
     field.dbConfig.indexed && "indexed",
     field.dbConfig.references && `refers to ${field.dbConfig.references}`,
