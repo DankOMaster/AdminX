@@ -4,6 +4,7 @@
 - [Configuration](configuration.md): `adminx.config.ts`, the database, environment variables, mounting in an Express app, and the standalone server
 - [CLI](cli.md): `init`, `dev`, `start`, `migrate`, `check`, `generate` and `mcp`
 - [Migrations](migrations.md): change tables that have data when their definitions change
+- [Deployment](deployment.md): the Docker image, environment variables, the health check and reverse proxies
 - [Generated API](api.md): endpoints, filters, related records, aggregates, responses and errors
 - [MCP server](mcp.md): connect AI agents to every entity's tools
 - [Builder MCP server](builder.md): let AI agents add and change entities, with your approval
