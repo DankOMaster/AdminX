@@ -99,18 +99,21 @@ src/
     admin/datas/data-table.tsx     the table: pages, sorting, the search box and the column menu
     admin/datas/columns.tsx        an entity's columns, and what's in their cells
     admin/datas/record-link.tsx    a related record's name, which links to its page
-    admin/datas/filters.tsx        the column filters above the table, and how the URL keeps them
+    admin/datas/filters.tsx        the column filters above the table
     admin/datas/table-features.ts  the parts of TanStack Table the tables use, and their types
     ui/                            shadcn/ui components
   lib/
     config.ts                      loads config.json, and useConfig() and useEntity() to read it
     api.ts                         the API client: fetch calls that resolve to an ActionResult
     entity-form.ts                 a form's starting values and its Zod schema, from an entity's fields
+    list-state.ts                  a list's page, sort, search and filters as the URL holds them
     format-value.ts                how a stored value is shown, such as a date in the reader's locale
     records.ts                     a record's id and name, and how to look for one in a list
     entity-draft.ts                the designer's draft, its checks, and the code it copies
     utils.ts                       cn(), which merges class names, and the paths of record pages
-  hooks/use-mobile.tsx             whether the window is narrower than 768 pixels, for the sidebar
+  hooks/
+    use-list-state.ts              reads a list's state from the URL, and changes it there
+    use-mobile.tsx                 whether the window is narrower than 768 pixels, for the sidebar
 ```
 
 The configuration files alongside are:
@@ -190,12 +193,12 @@ Below the cards are links to the API docs (in a new tab), to Connect an AI clien
 
 [`list-page.tsx`](src/pages/list-page.tsx) renders `EntityList`, under a header with the entity's plural name, its `display.description`, and buttons to import a CSV file, to export one, and for a new record. It's keyed by the table name, so switching entities starts fresh on the first page.
 
-- **State:** the page and page size (25 rows by default), the sort, the search box's text and the search that's running, the column filters, the record waiting for delete confirmation, and a reload counter.
+- **State:** the page and page size (25 rows by default), the sort, the search and the column filters are in the page's URL, named and written as the API takes them, such as `?page=3&sort=-created_at&search=ada`. So a reload, a shared link and the browser's Back button show the same rows. [`useListState`](src/hooks/use-list-state.ts) reads them from there and changes them there. A change replaces the history entry, so Back leaves the list instead of undoing it. [`readListState`](src/lib/list-state.ts) leaves out what the list can't show, such as a column that can't be sorted, so a link that's broken or cut short still shows a list. The rest, such as the text in the search box, is React state.
 - **Requests:** the state becomes the list endpoint's parameters: `page`, `pageSize`, `sort` (such as `-created_at,name`), `search` and the [filters](../../docs/api.md#filters), such as `price[lte]=20`. `include` asks for the [related records](../../docs/api.md#related-records) of every column that refers to another entity. When the parameters change, the page calls `getAllEntities`.
   - A response to an older request is ignored, so fast clicking or typing never shows the wrong rows.
   - The first load shows the header and placeholder rows. While a later page loads, the current rows stay on screen, dimmed.
 - **Search** runs once typing has paused for 300 ms, and goes back to the first page, as a new sort does.
-- **Filters:** [`FilterBar`](src/components/admin/datas/filters.tsx) has a control for each column that `filterOperators` from `adminxjs/entities` says can be filtered: checkboxes for options, a range for numbers and dates, yes or no for booleans, text to look for, and empty or not for nullable columns. A box applies on Enter or when it loses focus, and a change goes back to the first page. Active filters show as chips that remove them. The page's URL keeps the filters, named as the API takes them, so a filtered list survives a reload and can be shared.
+- **Filters:** [`FilterBar`](src/components/admin/datas/filters.tsx) has a control for each column that `filterOperators` from `adminxjs/entities` says can be filtered: checkboxes for options, a range for numbers and dates, yes or no for booleans, text to look for, and empty or not for nullable columns. A box applies on Enter or when it loses focus, and a change goes back to the first page. Active filters show as chips that remove them.
 - **Empty states:** an entity with no records says so, with a button for the first one. Filters that match nothing say so, with a button that clears them, and a search that matches nothing names the search, with a button that clears it. Each is keyed to the request that ran, not the text being typed.
 - **Past the last page:** if a page comes back empty while earlier pages have rows, as after deleting the last record on the last page, the table shows the last page instead.
 - **Deleting** asks first, in a dialog with the [record's name](../../docs/entities.md#a-records-name). When other entities refer to this one, the dialog also says what happens to their records (`describeDeletion` from `adminxjs/entities`). Its Delete button sends one request and reads "Deleting…" until the API answers; the buttons are disabled meanwhile, and Escape doesn't close the dialog. It closes once the record is deleted. If the API refuses, an error toast shows and the dialog stays open, so you can try again or cancel.
@@ -226,7 +229,7 @@ Below the cards are links to the API docs (in a new tab), to Connect an AI clien
 
 ## The record page
 
-[`record-page.tsx`](src/pages/record-page.tsx) shows one record at `/<table>/<id>`, so it can be bookmarked, reloaded and sent to someone. The list's View links lead to it, and so do the names of related records, here and in lists.
+[`record-page.tsx`](src/pages/record-page.tsx) shows one record at `/<table>/<id>`, so it can be bookmarked, reloaded and sent to someone. The list's View links lead to it, and so do the names of related records, here and in lists. A View link also says how the list was, in the history entry's state, so that the page's link back returns to the same rows.
 
 - **Values** are shown as the list shows them, but whole: text keeps its line breaks, JSON is indented, and an empty value is a dash. The heading is the [record's name](../../docs/entities.md#a-records-name), or the entity's when its records have none.
 - **Edit** opens the same dialog as the list, and loads the record again once it's saved. **Delete** asks first and says what happens to the records that refer to this one, as the list does, and then returns to the list.

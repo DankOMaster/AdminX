@@ -1,23 +1,30 @@
 import { generateColumns } from "@/components/admin/datas/columns";
 import { DataTable, type SearchBox } from "@/components/admin/datas/data-table";
-import { FilterBar, readFilters, writeFilters } from "@/components/admin/datas/filters";
+import { FilterBar } from "@/components/admin/datas/filters";
 import DeleteConfirmationDialog from "@/components/delete-confirmation-dialog";
 import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useListState } from "@/hooks/use-list-state";
 import { type Filters, type ListParams, deleteEntity, exportUrl, getAllEntities } from "@/lib/api";
 import { useConfig, useEntity } from "@/lib/config";
+import { type ListState, sortParam } from "@/lib/list-state";
 import { type Row, idOf, includeAllOf, nameOf } from "@/lib/records";
-import type { OnChangeFn, PaginationState, SortingState } from "@tanstack/react-table";
-import { type IEntity, describeDeletion, namedReferencesOf, searchesOf } from "adminxjs/entities";
+import type { OnChangeFn, PaginationState, SortingState, Updater } from "@tanstack/react-table";
+import { type IEntity, describeDeletion, searchesOf } from "adminxjs/entities";
 import { Download, Plus, SearchX } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link, useParams } from "wouter";
 
-const DEFAULT_PAGE_SIZE = 25;
 /** How long typing must pause before the search runs. */
 const SEARCH_DELAY_MS = 300;
+
+/** What TanStack Table asks for: a new value, or a function that makes it from the current one. */
+const update = <T,>(updater: Updater<T>, current: T): T =>
+  typeof updater === "function" ? (updater as (current: T) => T)(current) : updater;
+
+const firstPage = ({ pagination }: ListState) => ({ ...pagination, pageIndex: 0 });
 
 /** A page of rows, the request it answers, and the search it ran. */
 type Result = { request: string; rows: Row[]; total: number; search: string; filtered: boolean };
@@ -32,29 +39,24 @@ export default function ListPage() {
   if (!entity) {
     return <div className="p-10 text-slate-600">Unknown entity “{entityName}”.</div>;
   }
-  // Keyed, so each entity starts on its first page, unsorted and unsearched.
+  // Keyed, so that nothing on the page is left from another entity, such as its rows.
   return <EntityList key={entityName} entity={entity} />;
 }
 
 function EntityList({ entity }: { entity: IEntity }) {
   const entityName = entity.dbConfig.tableName;
   const { entities, paths } = useConfig();
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_PAGE_SIZE,
-  });
-  const [sorting, setSorting] = useState<SortingState>([]);
-  // What's typed in the search box, and the search that runs once typing pauses.
-  const [searchText, setSearchText] = useState("");
-  const [search, setSearch] = useState("");
+  const [{ pagination, sorting, search, filters }, change] = useListState(entity, entities);
+  // What's typed in the search box. The search runs once typing pauses.
+  const [searchText, setSearchText] = useState(search);
+  // The box follows a search that comes from somewhere else, such as the Back button.
+  const [lastSearch, setLastSearch] = useState(search);
+  if (search !== lastSearch) {
+    setLastSearch(search);
+    if (searchText.trim() !== search) setSearchText(search);
+  }
 
-  // Read from the URL, so a filtered list survives a reload and can be shared.
-  const [filters, setFilters] = useState<Filters>(() => readFilters(entity, window.location.search));
-  const changeFilters = (next: Filters) => {
-    setFilters(next);
-    writeFilters(next);
-    setPagination((current) => ({ ...current, pageIndex: 0 }));
-  };
+  const changeFilters = (next: Filters) => change((current) => ({ filters: next, pagination: firstPage(current) }));
 
   // The row waiting for delete confirmation; one dialog for the whole table.
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
@@ -73,34 +75,32 @@ function EntityList({ entity }: { entity: IEntity }) {
   const [reloadCount, setReloadCount] = useState(0);
   const reload = useCallback(() => setReloadCount((count) => count + 1), []);
 
+  const handlePaginationChange: OnChangeFn<PaginationState> = useCallback(
+    (updater) => change((current) => ({ pagination: update(updater, current.pagination) })),
+    [change],
+  );
   // A new sort shows its first page.
-  const handleSortingChange: OnChangeFn<SortingState> = useCallback((updater) => {
-    setSorting(updater);
-    setPagination((current) => ({ ...current, pageIndex: 0 }));
-  }, []);
+  const handleSortingChange: OnChangeFn<SortingState> = useCallback(
+    (updater) => change((current) => ({ sorting: update(updater, current.sorting), pagination: firstPage(current) })),
+    [change],
+  );
 
   useEffect(() => {
     const text = searchText.trim();
     if (text === search) return;
-    const timer = setTimeout(() => {
-      setSearch(text);
-      setPagination((current) => ({ ...current, pageIndex: 0 }));
-    }, SEARCH_DELAY_MS);
+    const timer = setTimeout(
+      () => change((current) => ({ search: text, pagination: firstPage(current) })),
+      SEARCH_DELAY_MS,
+    );
     return () => clearTimeout(timer);
-  }, [searchText, search]);
+  }, [searchText, search, change]);
 
   const params = useMemo<ListParams>(() => {
-    // A column that refers to a record shows its name, so it's sorted by that name too.
-    const named = namedReferencesOf(entity, entities);
-    const sortName = (column: string) =>
-      named.find(({ field }) => field.dbConfig.columnName === column)?.name ?? column;
     const include = includeAllOf(entity, entities);
     return {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
-      ...(sorting.length > 0 && {
-        sort: sorting.map(({ id, desc }) => `${desc ? "-" : ""}${sortName(id)}`).join(","),
-      }),
+      ...(sorting.length > 0 && { sort: sortParam(entity, entities, sorting) }),
       ...(search && { search }),
       ...(include && { include }),
       ...(Object.keys(filters).length > 0 && { filters }),
@@ -127,7 +127,7 @@ function EntityList({ entity }: { entity: IEntity }) {
       // Past the last page, as after deleting the only row on it: show the last page instead.
       const lastPageIndex = Math.max(Math.ceil(total / params.pageSize) - 1, 0);
       if (rows.length === 0 && lastPageIndex < params.page - 1) {
-        setPagination((current) => ({ ...current, pageIndex: lastPageIndex }));
+        change((current) => ({ pagination: { ...current.pagination, pageIndex: lastPageIndex } }));
         return;
       }
       setResult({
@@ -141,7 +141,7 @@ function EntityList({ entity }: { entity: IEntity }) {
     return () => {
       ignore = true;
     };
-  }, [entityName, params, request]);
+  }, [entityName, params, request, change]);
 
   /** Deletes the confirmed row. The dialog closes when this resolves to true, and stays open on an error. */
   const handleConfirmDelete = async () => {
@@ -182,8 +182,7 @@ function EntityList({ entity }: { entity: IEntity }) {
   const createHref = `/${entityName}/create`;
   const clearSearch = () => {
     setSearchText("");
-    setSearch("");
-    setPagination((current) => ({ ...current, pageIndex: 0 }));
+    change((current) => ({ search: "", pagination: firstPage(current) }));
   };
 
   const header = (
@@ -297,7 +296,7 @@ function EntityList({ entity }: { entity: IEntity }) {
         data={result.rows}
         rowCount={result.total}
         pagination={pagination}
-        onPaginationChange={setPagination}
+        onPaginationChange={handlePaginationChange}
         sorting={sorting}
         onSortingChange={handleSortingChange}
         search={searchBox}

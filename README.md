@@ -44,7 +44,7 @@ Every project gets these pages. The shop in the pictures is [three JSON files an
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/list.webp" alt="The orders list with each order's customer, searched for shipped orders and sorted by date"><br>
-      <b>Lists.</b> Search, filter, sort and page through the records, and choose the columns to show. Orders show their customer's name. Export what you see as CSV, or import a file.
+      <b>Lists.</b> Search, filter, sort and page through the records, and choose the columns to show. The URL keeps all of that, so you can share what you see. Orders show their customer's name. Export the rows as CSV, or import a file.
     </td>
   </tr>
   <tr>

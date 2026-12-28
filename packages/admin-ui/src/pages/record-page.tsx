@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useParams } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 
 import { RecordLink } from "@/components/admin/datas/record-link";
 import DeleteConfirmationDialog from "@/components/delete-confirmation-dialog";
@@ -33,7 +34,9 @@ export default function RecordPage() {
 function EntityRecord({ entity, id }: { entity: IEntity; id: string }) {
   const { tableName } = entity.dbConfig;
   const { singularName, pluralName } = entity.display;
-  const listHref = `/${tableName}/list`;
+  // The list as it was when its View link opened this page. A link from elsewhere, or a new tab, has none.
+  const { list } = useHistoryState<{ list?: unknown } | null>() ?? {};
+  const listHref = `/${tableName}/list${typeof list === "string" ? list : ""}`;
   const { entities } = useConfig();
   const include = includeAllOf(entity, entities);
   const [, navigate] = useLocation();

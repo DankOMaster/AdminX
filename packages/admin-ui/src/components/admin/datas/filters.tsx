@@ -2,40 +2,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Filters } from "@/lib/api";
 import { fromDateTimeInput, takesTime, toDateInputValue } from "@/lib/entity-form";
+import { filterable } from "@/lib/list-state";
 import { type FilterOperator, type IEntity, filterOperators } from "adminxjs/entities";
 import { X } from "lucide-react";
 
 type Field = IEntity["fields"][number];
 
-/** Names the list endpoint keeps for itself. */
-const RESERVED = new Set(["page", "pageSize", "sort", "search", "include"]);
 const SELECT_CLASS = "h-9 rounded-md border bg-white px-2 text-sm";
-
-const filterable = (entity: IEntity) =>
-  entity.fields.filter((field) => filterOperators(field).length > 0 && !RESERVED.has(field.dbConfig.columnName));
-
-/** The filters in a query string, leaving out any the columns don't take. */
-export const readFilters = (entity: IEntity, search: string): Filters => {
-  const query = new URLSearchParams(search);
-  const filters: Filters = {};
-  for (const field of filterable(entity)) {
-    for (const operator of filterOperators(field)) {
-      const key = `${field.dbConfig.columnName}[${operator}]`;
-      const values = query.getAll(key).filter(Boolean);
-      if (values.length) filters[key] = values;
-    }
-  }
-  return filters;
-};
-
-export const writeFilters = (filters: Filters) => {
-  const query = new URLSearchParams();
-  for (const [key, values] of Object.entries(filters)) {
-    for (const value of values) query.append(key, value);
-  }
-  const text = query.toString();
-  window.history.replaceState(window.history.state, "", `${window.location.pathname}${text ? `?${text}` : ""}`);
-};
 
 interface FilterBarProps {
   entity: IEntity;

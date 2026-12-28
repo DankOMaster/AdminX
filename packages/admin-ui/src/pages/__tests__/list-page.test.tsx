@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { defineEntity } from "adminxjs/entities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -58,6 +58,7 @@ const renderList = (table = "gadgets") =>
 
 beforeEach(() => {
   api.getAllEntities.mockReset();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("the list page", () => {
@@ -138,7 +139,71 @@ describe("the list page", () => {
     await waitFor(() =>
       expect(asked()[1]).toEqual({ "name[contains]": "ro,ck", search: "cog & co", sort: expect.any(String) }),
     );
-    window.history.replaceState(null, "", "/");
+  });
+
+  describe("in the URL", () => {
+    const lastParams = () => api.getAllEntities.mock.lastCall?.[1];
+    const row = { id: "1", name: "Sprocket" };
+
+    it("opens with the page, page size, sort and search of a link", async () => {
+      api.getAllEntities.mockResolvedValue(page([row], 60));
+      window.history.replaceState(null, "", "/?page=2&pageSize=10&sort=-name&search=spro&name[contains]=o");
+      renderList();
+      await screen.findByRole("cell", { name: "Sprocket" });
+      expect(api.getAllEntities).toHaveBeenCalledTimes(1);
+      const filters = { "name[contains]": ["o"] };
+      expect(lastParams()).toEqual({ page: 2, pageSize: 10, sort: "-name", search: "spro", filters });
+      expect(screen.getByRole("searchbox")).toHaveValue("spro");
+      expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute("aria-sort", "descending");
+      expect(screen.getByText("Page 2 of 6")).toBeInTheDocument();
+    });
+
+    it("keeps what changes in the history entry it has, and tells a record's page where it was", async () => {
+      api.getAllEntities.mockResolvedValue(page([row], 60));
+      window.history.replaceState(null, "", "/?name[contains]=o");
+      const user = userEvent.setup();
+      renderList();
+      await screen.findByRole("cell", { name: "Sprocket" });
+      const entries = window.history.length;
+      const shown = () => Object.fromEntries(new URLSearchParams(window.location.search));
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(shown()).toEqual({ "name[contains]": "o", page: "2" });
+      // A new sort or search starts on the first page again, and keeps the filters.
+      await user.click(within(screen.getByRole("columnheader", { name: /Name/ })).getByRole("button"));
+      expect(shown()).toEqual({ "name[contains]": "o", sort: "name" });
+      await user.type(screen.getByRole("searchbox"), "50% %41");
+      await waitFor(() => expect(shown()).toEqual({ "name[contains]": "o", sort: "name", search: "50% %41" }));
+      expect(lastParams()).toMatchObject({ page: 1, sort: "name", search: "50% %41" });
+      await user.click(screen.getByRole("button", { name: /Name contains o/ }));
+      expect(shown()).toEqual({ sort: "name", search: "50% %41" });
+      expect(window.history.length).toBe(entries);
+    });
+
+    it("follows the Back button, and a link to the whole list", async () => {
+      api.getAllEntities.mockResolvedValue(page([row], 60));
+      window.history.replaceState(null, "", "/?search=spro&page=2");
+      renderList();
+      await screen.findByRole("cell", { name: "Sprocket" });
+      act(() => window.history.pushState(null, "", "/"));
+      expect(screen.getByRole("searchbox")).toHaveValue("");
+      await waitFor(() => expect(lastParams()).toEqual({ page: 1, pageSize: 25 }));
+      act(() => window.history.back());
+      await waitFor(() => expect(screen.getByRole("searchbox")).toHaveValue("spro"));
+      expect(lastParams()).toEqual({ page: 2, pageSize: 25, search: "spro" });
+    });
+
+    it("shows a list for a query string that's broken, and the last page for one past it", async () => {
+      api.getAllEntities.mockImplementation(async (_table, params) => page(params.page > 2 ? [] : [row], 30));
+      window.history.replaceState(null, "", "/?page=9&pageSize=7&sort=nope&name[gte]=%&x[=&search=%E0%A4%A");
+      renderList();
+      await screen.findByRole("cell", { name: "Sprocket" });
+      expect(lastParams()).toMatchObject({ page: 2, pageSize: 25 });
+      expect(lastParams()).not.toHaveProperty("sort");
+      expect(lastParams()).not.toHaveProperty("filters");
+      expect(new URLSearchParams(window.location.search).get("page")).toBe("2");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 
   describe("importing", () => {
