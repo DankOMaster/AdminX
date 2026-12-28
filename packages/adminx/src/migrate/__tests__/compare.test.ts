@@ -955,6 +955,9 @@ describe("defaults", () => {
       compare(patients({ name, status }, { indexes }), patients({ name })).summaries;
     // The column stays, and new rows still get its default. Without one, they leave it empty, and nothing collides.
     expect(summariesWith(todo)).toEqual(["let the same name and status be in more than one row"]);
+    // The rows of an import are all of one moment.
+    const stamped: DbConfig = { type: "timestamptz", autoTimestamp: "create" };
+    expect(summariesWith(stamped)).toEqual(["let the same name and status be in more than one row"]);
     expect(summariesWith(optional)).toEqual([]);
   });
 

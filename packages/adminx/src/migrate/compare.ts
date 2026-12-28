@@ -682,7 +682,12 @@ const uniqueColumns = ({ specs }: Draft) => [...specs.values()].filter(({ unique
 const dropUnique = (draft: Draft, wanted: IndexSpec[]) => {
   const { entity, table, specs } = draft;
   // A column without a field is empty in new rows, and a row can repeat the others as long as one of them is empty.
-  const isLimited = (column: string) => specs.has(column) || isConstant(draft.columns.get(column)?.default);
+  // It isn't when its default can be the same in two rows, as the time is in those of one import.
+  const isRepeated = ({ default: sql, stamped }: DraftColumn) => stamped || isConstant(sql);
+  const isLimited = (name: string) => {
+    const column = draft.columns.get(name);
+    return specs.has(name) || (column !== undefined && isRepeated(column));
+  };
   // AdminX finds a row by its id, also when the table has another primary key.
   const needed = [...uniqueColumns(draft), getPrimaryKeyField(entity).dbConfig.columnName];
   const isWanted = ({ columns }: LiveIndex) =>
