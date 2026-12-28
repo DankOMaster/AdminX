@@ -323,6 +323,35 @@ describe("a column that changed", () => {
       'ALTER TABLE "patients" ALTER COLUMN "x" SET NOT NULL;',
     ]);
   });
+
+  it("gets the current time where text was empty when it becomes a timestamp that AdminX fills in", () => {
+    const after = patients({ x: { type: "date", autoTimestamp: "create" } });
+    const filledIn = [
+      'ALTER TABLE "patients" ALTER COLUMN "x" SET DEFAULT now();',
+      'UPDATE "patients" SET "x" = now() WHERE "x" IS NULL;',
+      'ALTER TABLE "patients" ALTER COLUMN "x" SET NOT NULL;',
+    ];
+    const toDate = expect.stringContaining('ALTER COLUMN "x" TYPE DATE USING');
+
+    const fromOptional = compare(patients({ x: optional }), after);
+    expect(fromOptional.sql).toEqual([toDate, ...filledIn]);
+    expect(problemWith(fromOptional.changes[0], { refused: 0, emptied: 3 })).toBeUndefined();
+    expect(problemWith(fromOptional.changes[0], { refused: 1, emptied: 3 })?.reason).toContain(
+      "can't be read as a date",
+    );
+
+    const fromRequired = compare(patients({ x: name }), after);
+    expect(fromRequired.sql).toEqual(['ALTER TABLE "patients" ALTER COLUMN "x" DROP NOT NULL;', toDate, ...filledIn]);
+    expect(problemWith(fromRequired.changes[0], { refused: 0, emptied: 3 })).toBeUndefined();
+  });
+
+  it("stays required when no value can become empty", () => {
+    const [before, after] = [{ type: "date" }, { type: "timestamptz", autoTimestamp: "create" }] satisfies DbConfig[];
+    expect(compare(patients({ x: before }), patients({ x: after })).sql).toEqual([
+      `ALTER TABLE "patients" ALTER COLUMN "x" TYPE TIMESTAMPTZ USING "x"::TIMESTAMP AT TIME ZONE 'UTC';`,
+      'ALTER TABLE "patients" ALTER COLUMN "x" SET DEFAULT now();',
+    ]);
+  });
 });
 
 describe("the primary key", () => {

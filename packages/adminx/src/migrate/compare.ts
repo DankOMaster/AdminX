@@ -352,7 +352,7 @@ const addColumn = (draft: Draft, wanted: ColumnSpec) => {
 
 const changeType = (draft: Draft, column: DraftColumn, spec: ColumnSpec, from: LiveType) => {
   const { table } = draft;
-  const { name, field, required, primaryKey } = spec;
+  const { name, field, required, primaryKey, filledBy } = spec;
   const [was, becomes] = [describeType(column.type), spec.type];
   const summary = `change the type of ${name} from ${was} to ${becomes}`;
   const change: Change = { kind: "change", summary, statements: [] };
@@ -394,8 +394,10 @@ const changeType = (draft: Draft, column: DraftColumn, spec: ColumnSpec, from: L
   if (!converted.using) return;
 
   // Text that's empty becomes no value at all, which a required column refuses until the rows are filled in.
-  const fill = required ? takeFill(draft, name) : undefined;
-  if (fill && column.required) {
+  // matchRequired does that, with the value of --fill, or the current time in a timestamp that AdminX fills in.
+  const getsNow = filledBy === "DEFAULT now()" && TEXT_TYPES.has(from.type);
+  const isFilledIn = getsNow || (required && takeFill(draft, name) !== undefined);
+  if (isFilledIn && column.required) {
     change.statements.unshift(alterColumn(draft, name, "DROP NOT NULL"));
     column.required = false;
   }
@@ -413,7 +415,7 @@ const changeType = (draft: Draft, column: DraftColumn, spec: ColumnSpec, from: L
           solutions: ["correct those values first", startOver(table, name)],
         };
       }
-      if (emptied && required && !fill) {
+      if (emptied && required && !isFilledIn) {
         const reason = `it's required, and empty in ${rows(emptied)}`;
         return { reason, solutions: [giveValue(table, name), letBeEmpty] };
       }
