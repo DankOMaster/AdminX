@@ -134,7 +134,7 @@ A column's values are converted when that can be done without losing or guessing
 | --- | --- | --- |
 | `char`, `varchar` | a longer text type | The value stays the same. |
 | `smallint`, `integer` | a larger number type | The value stays the same. |
-| text | a number, `boolean`, `uuid`, `date` or `jsonb` | The value is read as the new type. Empty text becomes no value. Dates have to be written like `2025-01-31`. |
+| text | a number, `boolean`, `uuid`, `date` or `jsonb` | The value is read as the new type. Empty text becomes no value, or the current time in a required `date` with `autoTimestamp`. Dates have to be written like `2025-01-31`. |
 | text | a list of options (`jsonb` with `selectOptions`) | The value becomes a list with one option. |
 | anything else | text | The value as text. Times are written the ISO way, such as `2025-01-31T09:30:00Z`. |
 | anything else | `jsonb` without `selectOptions` | The value as JSON |
