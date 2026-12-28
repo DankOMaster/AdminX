@@ -1,4 +1,5 @@
 import { DATE_TIME_TYPES, INTEGER_RANGES, MAX_LENGTHS, NUMBER_TYPES, TEXT_TYPES } from "./columns";
+import { defaultProblem } from "./defaults";
 import { withoutId } from "./references";
 import { COLUMN_INPUT_TYPES, resolveField, timestampFields, toSnakeCase } from "./resolve";
 import { compilePattern } from "./rules";
@@ -215,6 +216,8 @@ const checkField = (field: FieldDefinition, report: Report) => {
   }
 
   checkReference(field, report);
+  const badDefault = defaultProblem(resolveField(field));
+  if (badDefault) report(["dbConfig", "default"], badDefault);
 
   const isReference = references !== undefined;
   const { type: input, readOnly, hidden } = resolveField(field).inputOptions;

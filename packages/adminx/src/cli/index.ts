@@ -17,6 +17,7 @@ import { isDefinitionError, loadConfig, loadEnv } from "./load";
 import { mcp } from "./mcp";
 import { migrate } from "./migrate";
 import { CliError, bold, cyan, dim, green, red, runCommand } from "./output";
+import { pull } from "./pull";
 
 const HELP = `${bold("adminx")} ${dim(VERSION)}: a REST API, API docs, an admin panel and MCP tools from your entity definitions
 
@@ -25,6 +26,7 @@ ${bold("Usage")}
 
 ${bold("Commands")}
   init                 Add adminx.config.ts and an example entity to this project
+  pull [table...]      Write a definition for each table that the database has already, or for these
   dev                  Run the server, and restart it when files change
   start                Run the server
   migrate              Change the database's tables to match the entity definitions, after you confirm
@@ -41,8 +43,8 @@ ${bold("Options")}
   -o, --out <path>     Where to write ${dim("(generate; migrate writes its SQL there instead of running it)")}
       --env-file <file>  Load environment variables from this file ${dim("(default: .env, if there is one)")}
       --force          Replace existing files ${dim("(init)")}
-      --js             Write JavaScript instead of TypeScript ${dim("(init)")}
-      --dry-run        Print the SQL instead of running it ${dim("(migrate)")}
+      --js             Write JavaScript instead of TypeScript ${dim("(init; pull when there's no config yet)")}
+      --dry-run        Print the SQL instead of running it ${dim("(migrate)")}, or the definitions instead of writing them ${dim("(pull)")}
       --rename <table.old=new>     Rename a column, and keep its values ${dim("(migrate)")}
       --fill <table.column=value>  Give the rows without a value this one ${dim("(migrate)")}
       --drop <table.column>        Delete a column and its values ${dim("(migrate)")}
@@ -249,6 +251,10 @@ const main = async () => {
     }
     case "start":
       return start(cwd, values);
+    case "pull": {
+      const { config, js, "dry-run": dryRun } = values;
+      return exit(await pull(cwd, rest, { config, js, dryRun }));
+    }
     case "migrate": {
       if (rest.length) {
         throw new CliError(

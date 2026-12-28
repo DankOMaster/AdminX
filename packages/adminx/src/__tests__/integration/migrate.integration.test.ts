@@ -281,6 +281,16 @@ describe("a field that gets another type", () => {
     },
   );
 
+  it("leaves empty text empty in a timestamp that may be", async () => {
+    const after = patients({ x: { type: "date", autoTimestamp: "create", nullable: true } });
+    await create(patients({ x: name }));
+    await db.query("INSERT INTO patients (x) VALUES ('2025-01-31'), ('')");
+
+    expect(await migrate([after])).toMatchObject({ problems: [] });
+    expect(await read("SELECT x::TEXT FROM patients ORDER BY x")).toEqual([{ x: "2025-01-31" }, { x: null }]);
+    expect(await tableOf(after)).toEqual(liveTable(after));
+  });
+
   it.each<[string, DbConfig, DbConfig, unknown[], string]>([
     ["text that isn't a number", name, { type: "integer" }, ["12", "abc"], "invalid input syntax for type integer"],
     ["a number that's too big", name, { type: "smallint" }, ["99999"], "out of range for type smallint"],

@@ -118,7 +118,7 @@ export function createHandler(options: ResolvedConfig): AdminxHandler {
   const api = express.Router();
   api.use(waitUntilReady, express.json({ limit: options.bodyLimit }), express.urlencoded({ extended: true }));
   for (const entity of entities) {
-    api.use(`/${entity.dbConfig.tableName}`, createCrudRouter(entity, entities, crudService));
+    api.use(`/${entity.dbConfig.tableName}`, createCrudRouter(entity, entities, crudService, options));
   }
   api.use(notFound, jsonErrorHandler(logger));
   router.use(paths.api, api);
