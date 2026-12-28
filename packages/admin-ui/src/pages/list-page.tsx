@@ -37,7 +37,7 @@ export default function ListPage() {
   const entity = useEntity(entityName);
 
   if (!entity) {
-    return <div className="p-10 text-slate-600">Unknown entity “{entityName}”.</div>;
+    return <div className="p-10 text-slate-600 dark:text-slate-400">Unknown entity “{entityName}”.</div>;
   }
   // Keyed, so that nothing on the page is left from another entity, such as its rows.
   return <EntityList key={entityName} entity={entity} />;
@@ -157,7 +157,7 @@ function EntityList({ entity }: { entity: IEntity }) {
     toast.success("Record deleted successfully", {
       position: "bottom-right",
       duration: 3000,
-      className: "text-blue-500",
+      className: "text-blue-500 dark:text-blue-400",
     });
     reload();
     return true;
@@ -189,7 +189,7 @@ function EntityList({ entity }: { entity: IEntity }) {
     <div className="flex flex-wrap items-start justify-between gap-4 px-10 pt-6">
       <div>
         <h1 className="text-2xl font-bold">{pluralName}</h1>
-        {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
+        {description && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{description}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         <ImportDialog entity={entity} onImported={reload} />
@@ -216,8 +216,10 @@ function EntityList({ entity }: { entity: IEntity }) {
         {header}
         {currentError ? (
           <div role="alert" className="mx-10 my-6 flex flex-col items-center gap-2 rounded-md border py-10 text-center">
-            <p className="text-base font-medium text-slate-900">Couldn't load {pluralName.toLowerCase()}</p>
-            <p className="max-w-md break-words px-4 text-sm text-slate-600">{currentError}</p>
+            <p className="text-base font-medium text-slate-900 dark:text-slate-100">
+              Couldn't load {pluralName.toLowerCase()}
+            </p>
+            <p className="max-w-md break-words px-4 text-sm text-slate-600 dark:text-slate-400">{currentError}</p>
             <div className="mt-2">
               <Button variant="outline" size="sm" onClick={reload}>
                 Try again
@@ -280,11 +282,11 @@ function EntityList({ entity }: { entity: IEntity }) {
       {currentError && (
         <div
           role="alert"
-          className="mx-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="mx-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-900 dark:text-red-200"
         >
           <div className="min-w-0">
             <p className="font-medium">Couldn't load {pluralName.toLowerCase()}</p>
-            <p className="break-words text-red-700">{currentError}</p>
+            <p className="break-words text-red-700 dark:text-red-300">{currentError}</p>
           </div>
           <Button variant="outline" size="sm" onClick={reload}>
             Try again
@@ -323,8 +325,8 @@ function EmptyState({
   return (
     <div className="flex flex-col items-center gap-2 py-10 text-center">
       {icon}
-      <p className="text-base font-medium text-slate-900">{title}</p>
-      {text && <p className="max-w-sm text-sm text-slate-600">{text}</p>}
+      <p className="text-base font-medium text-slate-900 dark:text-slate-100">{title}</p>
+      {text && <p className="max-w-sm text-sm text-slate-600 dark:text-slate-400">{text}</p>}
       <div className="mt-2">{action}</div>
     </div>
   );

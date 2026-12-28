@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 
 type Field = IEntity["fields"][number];
 
-const SELECT_CLASS = "h-9 rounded-md border bg-white px-2 text-sm";
+const SELECT_CLASS = "h-9 rounded-md border bg-background px-2 text-sm";
 
 interface FilterBarProps {
   entity: IEntity;
@@ -144,7 +144,7 @@ export function FilterBar({ entity, filters, onChange }: FilterBarProps) {
         <div className="mt-3 grid gap-3 rounded-md border p-4">
           {fields.map((field) => (
             <fieldset key={field.dbConfig.columnName} className="flex flex-wrap items-center gap-3">
-              <legend className="mb-1 text-sm text-slate-600">{field.inputOptions.label}</legend>
+              <legend className="mb-1 text-sm text-slate-600 dark:text-slate-400">{field.inputOptions.label}</legend>
               {control(field)}
               {filterOperators(field).includes("null") &&
                 choice(field, "null", "empty", [

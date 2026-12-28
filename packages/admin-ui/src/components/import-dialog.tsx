@@ -95,7 +95,7 @@ function ImportForm({ entity, onImported }: ImportDialogProps) {
     toast.success(summaryOf(data?.responseObject ?? {}, entity), {
       position: "bottom-right",
       duration: 3000,
-      className: "text-blue-500",
+      className: "text-blue-500 dark:text-blue-400",
     });
     onImported();
   };
@@ -114,7 +114,7 @@ function ImportForm({ entity, onImported }: ImportDialogProps) {
             setFailure(null);
           }}
         />
-        <p id={`${id}-columns`} className="break-words text-sm text-slate-600">
+        <p id={`${id}-columns`} className="break-words text-sm text-slate-600 dark:text-slate-400">
           Its first row names the columns.
           {needed.length > 0 && ` Needed: ${needed.join(", ")}.`}
           {optional.length > 0 && ` Optional: ${optional.join(", ")}.`}
@@ -132,7 +132,10 @@ function ImportForm({ entity, onImported }: ImportDialogProps) {
         </Label>
       </div>
       {failure && (
-        <div role="alert" className="min-w-0 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+        <div
+          role="alert"
+          className="min-w-0 rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 p-3 text-sm text-red-900 dark:text-red-200"
+        >
           {failure.problems.length > 0 ? <Problems problems={failure.problems} /> : <p>{failure.message}</p>}
         </div>
       )}

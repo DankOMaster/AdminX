@@ -87,6 +87,12 @@ Every project gets these pages. The shop in the pictures is [three JSON files an
       <b>Entity designer.</b> Fill in a form, and copy the definition it writes into your project.
     </td>
   </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <img src="docs/images/dark.webp" alt="The list of products on a dark page"><br>
+      <b>Light or dark.</b> The panel follows your system's setting, and the menu at the top right changes it.
+    </td>
+  </tr>
 </table>
 
 ## Quick start

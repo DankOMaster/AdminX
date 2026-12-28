@@ -42,19 +42,19 @@ export function generateColumns(
     header: ({ column }) => {
       const label = <span className="whitespace-nowrap">{field.inputOptions.label}</span>;
       if (!column.getCanSort()) {
-        return <div className="text-left text-base font-medium text-gray-800">{label}</div>;
+        return <div className="text-left text-base font-medium text-gray-800 dark:text-slate-100">{label}</div>;
       }
       const sorted = column.getIsSorted();
       const SortIcon = sorted === "asc" ? ArrowUp : sorted === "desc" ? ArrowDown : ArrowUpDown;
       return (
         <button
           type="button"
-          className="text-left text-base font-medium text-gray-800 hover:text-gray-500 flex flex-row items-center justify-start"
+          className="text-left text-base font-medium text-gray-800 dark:text-slate-100 hover:text-gray-500 dark:hover:text-slate-400 flex flex-row items-center justify-start"
           onClick={column.getToggleSortingHandler()}
           title="Sort by this column. Shift-click to add it to the sort."
         >
           {label}
-          <SortIcon className={`ml-2 h-4 w-4 ${sorted ? "text-blue-700" : ""}`} aria-hidden />
+          <SortIcon className={`ml-2 h-4 w-4 ${sorted ? "text-blue-700 dark:text-blue-400" : ""}`} aria-hidden />
         </button>
       );
     },
@@ -80,7 +80,7 @@ export function generateColumns(
     enableSorting: false,
     header: () => {
       return (
-        <div className="text-left text-base font-medium text-gray-800 hover:text-gray-500 flex items-center justify-start ">
+        <div className="text-left text-base font-medium text-gray-800 dark:text-slate-100 hover:text-gray-500 dark:hover:text-slate-400 flex items-center justify-start ">
           Actions
         </div>
       );

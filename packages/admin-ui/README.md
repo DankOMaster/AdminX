@@ -68,7 +68,7 @@ Run these scripts from `packages/admin-ui/`, or from the root with `pnpm --filte
 
 Paths are relative to the admin path: with the defaults, the list of users is at `/admin/users/list`. `<table>` is the entity's table name (`dbConfig.tableName`), the same name as in the API's `/api/<table>`. A name that isn't one of the entities shows "Unknown entity".
 
-[`src/app.tsx`](src/app.tsx) declares the routes with [wouter](https://github.com/molefrog/wouter). It loads each page with `React.lazy`, so each page is a chunk of its own that the browser fetches when the page is first opened, and shows placeholder bars meanwhile. [`Layout`](src/components/layout.tsx) puts the sidebar around every page. The sidebar, [`src/components/app-sidebar.tsx`](src/components/app-sidebar.tsx), links to the dashboard, to each entity's list and create pages, and to the developer pages. It leaves out Connect an AI client and API docs when the server turns them off, and shows the AdminX version at the bottom.
+[`src/app.tsx`](src/app.tsx) declares the routes with [wouter](https://github.com/molefrog/wouter). It loads each page with `React.lazy`, so each page is a chunk of its own that the browser fetches when the page is first opened, and shows placeholder bars meanwhile. [`Layout`](src/components/layout.tsx) puts the sidebar around every page, and a bar above it with the button that hides the sidebar and the [theme](#styling-and-components) menu. The sidebar, [`src/components/app-sidebar.tsx`](src/components/app-sidebar.tsx), links to the dashboard, to each entity's list and create pages, and to the developer pages. It leaves out Connect an AI client and API docs when the server turns them off, and shows the AdminX version at the bottom.
 
 ## Source layout
 
@@ -92,6 +92,7 @@ src/
     app-sidebar.tsx                the sidebar, built from config.json
     edit-dialog.tsx                the edit form, in a dialog
     delete-confirmation-dialog.tsx asks before deleting
+    theme-menu.tsx                 the menu for light and dark, in the top bar
     import-dialog.tsx              imports a CSV file, and shows what to correct in it
     admin/form/form-builder.tsx    the create or edit form for any entity
     admin/form/field-input.tsx     the input for each field type
@@ -110,6 +111,7 @@ src/
     format-value.ts                how a stored value is shown, such as a date in the reader's locale
     records.ts                     a record's id and name, and how to look for one in a list
     entity-draft.ts                the designer's draft, its checks, and the code it copies
+    theme.ts                       light, dark or the system's setting, and useTheme() to read it
     utils.ts                       cn(), which merges class names, and the paths of record pages
   hooks/
     use-list-state.ts              reads a list's state from the URL, and changes it there
@@ -320,6 +322,8 @@ The API checks everything again. The form's checks are there for faster and clea
 - **Components:** `src/components/ui/` holds [shadcn/ui](https://ui.shadcn.com) components, built on Radix primitives and configured in `components.json`. shadcn/ui copies components into the repository rather than installing a package, so they're ordinary source files you can edit. The admin components build on them.
 - **Routing:** [wouter](https://github.com/molefrog/wouter), a small router whose `<Router base>` gives the panel its base path.
 - **Icons and notifications:** icons come from lucide-react. Notifications are [sonner](https://sonner.emilkowal.ski) toasts (`toast.success`, `toast.error`), shown at the bottom right. The `<Toaster />` is in `src/app.tsx`.
+- **Light and dark:** [`src/lib/theme.ts`](src/lib/theme.ts) holds the choice of System, Light or Dark, which the [menu](src/components/theme-menu.tsx) in the top bar changes and `localStorage` keeps. It puts the class `dark` on the page's `<html>`, which switches the CSS variables and Tailwind's `dark:` classes. `useTheme()` says which one is on. Before the app has loaded, [`public/theme.js`](public/theme.js) does the same from the page's head, so a dark page never flashes white. It's a file of its own because the [Content Security Policy](#content-security-policy) allows no inline scripts.
+- **Colors:** use the theme's, such as `text-muted-foreground` and `bg-background`, which suit both. A fixed one needs another next to it for dark pages, such as `text-slate-600 dark:text-slate-400`. [`theme.test.ts`](src/lib/__tests__/theme.test.ts) finds the ones without, and `e2e/tests/theme.spec.ts` measures the contrast of the text on every page, which has to be at least 4.5:1.
 - **Class names:** `cn()` from `src/lib/utils.ts` merges Tailwind classes, letting later classes override earlier ones.
 
 ## Configuration
@@ -356,7 +360,7 @@ AdminX serves the built panel with a strict [Content Security Policy](../../docs
 
 ## How the build reaches adminxjs
 
-1. `pnpm build` here runs `vite build` into `dist/`: `index.html`, `favicon.ico`, and `assets/` with a hash in each file name. With `base: "./"`, every link in the build is relative.
+1. `pnpm build` here runs `vite build` into `dist/`: `index.html`, `favicon.ico` and `theme.js` from `public/`, and `assets/` with a hash in each file name. With `base: "./"`, every link in the build is relative.
 2. The `adminxjs` build, in `packages/adminx`, runs [`scripts/copy-assets.mjs`](../adminx/scripts/copy-assets.mjs) after tsup. It copies `dist/` into `packages/adminx/dist/admin/`, and stops with an error if the panel isn't built. `adminxjs` lists `@adminx/admin-ui` as a dev dependency, so `pnpm build` at the root builds the panel first.
 3. Packing `adminxjs` refuses to go ahead without `dist/admin/index.html`.
 4. At run time, the library's [`adminUiDir()`](../adminx/src/assets.ts) finds `dist/admin/` next to its code. When the library runs from source, as in `pnpm dev`, it uses `packages/admin-ui/dist/` instead.
