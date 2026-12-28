@@ -109,21 +109,21 @@ function EntityList({ entity }: { entity: IEntity }) {
   // Identifies the request for the rows to show, so the table can tell when the rows on screen are out of date.
   const request = JSON.stringify([params, reloadCount]);
   const [result, setResult] = useState<Result | null>(null);
+  const [loadError, setLoadError] = useState<{ request: string; message: string } | null>(null);
 
   useEffect(() => {
     // Ignore a response that arrives after a newer request started or the page unmounted.
     let ignore = false;
     getAllEntities(entityName, params).then((res) => {
       if (ignore) return;
-      if (res.error) {
-        toast.error(res.error, {
-          position: "bottom-right",
-          duration: 5000,
-        });
-      }
       const page = res.data?.responseObject;
-      const rows: Row[] = Array.isArray(page?.rows) ? page.rows : [];
-      const total = typeof page?.total === "number" ? page.total : 0;
+      if (res.error || !Array.isArray(page?.rows) || typeof page?.total !== "number") {
+        setLoadError({ request, message: res.error ?? "The API sent an unexpected response" });
+        return;
+      }
+      setLoadError(null);
+      const rows: Row[] = page.rows;
+      const total: number = page.total;
       // Past the last page, as after deleting the only row on it: show the last page instead.
       const lastPageIndex = Math.max(Math.ceil(total / params.pageSize) - 1, 0);
       if (rows.length === 0 && lastPageIndex < params.page - 1) {
@@ -209,18 +209,32 @@ function EntityList({ entity }: { entity: IEntity }) {
     </div>
   );
 
+  const currentError = loadError?.request === request ? loadError.message : null;
+
   if (result === null) {
     return (
       <div>
         {header}
-        <div className="mx-10 my-6 space-y-3" aria-busy="true">
-          <output className="sr-only">Loading {pluralName.toLowerCase()}…</output>
-          <Skeleton className="h-9 w-72" />
-          {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: placeholders that never reorder
-            <Skeleton key={index} className="h-10 w-full" />
-          ))}
-        </div>
+        {currentError ? (
+          <div role="alert" className="mx-10 my-6 flex flex-col items-center gap-2 rounded-md border py-10 text-center">
+            <p className="text-base font-medium text-slate-900">Couldn't load {pluralName.toLowerCase()}</p>
+            <p className="max-w-md break-words px-4 text-sm text-slate-600">{currentError}</p>
+            <div className="mt-2">
+              <Button variant="outline" size="sm" onClick={reload}>
+                Try again
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="mx-10 my-6 space-y-3" aria-busy="true">
+            <output className="sr-only">Loading {pluralName.toLowerCase()}…</output>
+            <Skeleton className="h-9 w-72" />
+            {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: placeholders that never reorder
+              <Skeleton key={index} className="h-10 w-full" />
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -264,6 +278,20 @@ function EntityList({ entity }: { entity: IEntity }) {
     <div>
       {header}
       <FilterBar entity={entity} filters={filters} onChange={changeFilters} />
+      {currentError && (
+        <div
+          role="alert"
+          className="mx-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <div className="min-w-0">
+            <p className="font-medium">Couldn't load {pluralName.toLowerCase()}</p>
+            <p className="break-words text-red-700">{currentError}</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={reload}>
+            Try again
+          </Button>
+        </div>
+      )}
       <DataTable
         columns={columns}
         data={result.rows}
@@ -273,7 +301,7 @@ function EntityList({ entity }: { entity: IEntity }) {
         sorting={sorting}
         onSortingChange={handleSortingChange}
         search={searchBox}
-        loading={result.request !== request}
+        loading={result.request !== request && currentError === null}
         empty={empty}
       />
       <DeleteConfirmationDialog

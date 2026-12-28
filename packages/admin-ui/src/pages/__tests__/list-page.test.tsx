@@ -197,6 +197,47 @@ describe("the list page", () => {
     });
   });
 
+  it("shows an error state instead of the empty state when the first load fails, and retries", async () => {
+    api.getAllEntities.mockResolvedValueOnce({ error: "The database isn't available", status: 503 });
+    api.getAllEntities.mockResolvedValueOnce(page([{ id: "1", name: "Sprocket" }]));
+    const user = userEvent.setup();
+    renderList();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load gadgets");
+    expect(alert).toHaveTextContent("The database isn't available");
+    expect(screen.queryByText(/No gadgets yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText("0 rows")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("cell", { name: "Sprocket" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the current rows on screen when a page change fails, and lets the user retry", async () => {
+    api.getAllEntities.mockResolvedValueOnce(page([{ id: "1", name: "Sprocket" }], 30));
+    api.getAllEntities.mockResolvedValueOnce({ error: "The database isn't available", status: 503 });
+    api.getAllEntities.mockResolvedValueOnce(page([{ id: "26", name: "Widget" }], 30));
+    const user = userEvent.setup();
+    renderList();
+
+    expect(await screen.findByRole("cell", { name: "Sprocket" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load gadgets");
+    expect(alert).toHaveTextContent("The database isn't available");
+    expect(screen.getByRole("cell", { name: "Sprocket" })).toBeInTheDocument();
+    expect(screen.queryByText(/No gadgets yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText("0 rows")).not.toBeInTheDocument();
+
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("cell", { name: "Widget" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(api.getAllEntities).toHaveBeenLastCalledWith("gadgets", { page: 2, pageSize: 25 });
+  });
+
   describe("of an entity that refers to others", () => {
     const rows = [
       { code: "P-1", size: 3, maker_id: "m1", maker: { id: "m1", name: "Acme" }, counter_id: null, counter: null },

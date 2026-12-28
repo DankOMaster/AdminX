@@ -96,11 +96,17 @@ export async function startServer(
 
   const port = overrides.port ?? options.server.port ?? Number(process.env.PORT || 8080);
   const host = overrides.host ?? options.server.host ?? process.env.HOST ?? "localhost";
-  const server = await new Promise<Server>((resolve, reject) => {
-    const listening = app.listen(port, host);
-    listening.once("listening", () => resolve(listening));
-    listening.once("error", reject);
-  });
+  let server: Server;
+  try {
+    server = await new Promise<Server>((resolve, reject) => {
+      const listening = app.listen(port, host);
+      listening.once("listening", () => resolve(listening));
+      listening.once("error", reject);
+    });
+  } catch (error) {
+    await handler.close();
+    throw error;
+  }
   const address = server.address() as AddressInfo;
   const shownHost = host === "0.0.0.0" || host === "::" ? "localhost" : host.includes(":") ? `[${host}]` : host;
 

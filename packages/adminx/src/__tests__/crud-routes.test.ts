@@ -71,6 +71,13 @@ describe("GET /api/<table>", () => {
     expect(body.responseObject).toEqual({ groups: [{ group: { role: "admin" }, count: 2 }], hasMore: false });
   });
 
+  it("answers an unknown time zone with 400, without querying", async () => {
+    const { status, body } = await get("/api/books/aggregate?groupBy=created_at:day&timeZone=Mars/Olympus_Mons");
+    expect(status).toBe(400);
+    expect(body.message).toContain('Unknown time zone "Mars/Olympus_Mons"');
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("refuses aggregate parameters the entity has no columns for", async () => {
     const { status, body } = await get("/api/users/aggregate?sum=name");
     expect(status).toBe(400);
@@ -221,5 +228,48 @@ describe("date columns", () => {
     expect((await patch({ published_on: "2024-01-02" })).status).toBe(200);
     expect(query.mock.calls[0][1]).toContain("2024-01-02");
     expect((await get("/api/books?published_on[gte]=2024-01-02&created_at[lt]=2026-12-24T09:30:00Z")).status).toBe(200);
+  });
+});
+
+describe("NUL characters", () => {
+  const BOOK_ID = "4c1b2a3e-1c4d-4e5f-8a6b-7c8d9e0f1a2b";
+  const NUL_ERROR = "Can't contain a NUL character (U+0000)";
+  const book = { title: "SICP", genre: "technology", formats: ["paperback"], price: 45, in_print: true };
+
+  const send = async (method: string, path: string, data?: unknown) => {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      ...(data !== undefined && { headers: { "content-type": "application/json" }, body: JSON.stringify(data) }),
+    });
+    return { status: response.status, body: (await response.json()) as any };
+  };
+
+  it("answers 400 naming the field when text or jsonb contains a NUL character", async () => {
+    const inText = await send("POST", "/api/books", { ...book, title: "a\0b" });
+    expect(inText.status).toBe(400);
+    expect(inText.body.responseObject.errors).toEqual([{ in: "body", path: ["title"], message: NUL_ERROR }]);
+
+    const inJsonValue = await send("POST", "/api/books", { ...book, details: { a: "\0" } });
+    expect(inJsonValue.status).toBe(400);
+    expect(inJsonValue.body.responseObject.errors).toEqual([{ in: "body", path: ["details"], message: NUL_ERROR }]);
+
+    const inJsonKey = await send("PATCH", `/api/books/${BOOK_ID}`, { details: { "\0": "x" } });
+    expect(inJsonKey.status).toBe(400);
+    expect(inJsonKey.body.responseObject.errors).toEqual([{ in: "body", path: ["details"], message: NUL_ERROR }]);
+
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 when search or a text filter contains a NUL character", async () => {
+    for (const [path, errorPath] of [
+      ["/api/books?search=a%00b", ["search"]],
+      ["/api/books?title=a%00b", ["title", "eq"]],
+      ["/api/books?title[contains]=a%00b", ["title", "contains"]],
+    ] as const) {
+      const { status, body } = await get(path);
+      expect(status).toBe(400);
+      expect(body.responseObject.errors).toEqual([{ in: "query", path: errorPath, message: NUL_ERROR }]);
+    }
+    expect(query).not.toHaveBeenCalled();
   });
 });

@@ -639,3 +639,44 @@ describe("dates and timestamps", () => {
     },
   );
 });
+
+describe("NUL characters", () => {
+  const create = generateCreateSchema(ProductEntity);
+  const update = generateUpdateSchema(ProductEntity);
+  const filter = generateFilterSchema(ProductEntity);
+  const list = generateListQuerySchema(ProductEntity);
+  const where = generateWhereSchema(ProductEntity);
+  const NUL_ERROR = "Can't contain a NUL character (U+0000)";
+
+  it("refuses NUL in text columns on create and update, naming each field", () => {
+    expect(issues(create.safeParse({ ...validProduct, name: "a\0b", sku: "x\0", warehouse: "\0" }))).toEqual([
+      `name: ${NUL_ERROR}`,
+      `sku: ${NUL_ERROR}`,
+      `warehouse: ${NUL_ERROR}`,
+    ]);
+    expect(issues(update.safeParse({ name: "a\0b" }))).toEqual([`name: ${NUL_ERROR}`]);
+  });
+
+  it("refuses NUL in strings and keys inside jsonb values", () => {
+    for (const metadata of ["a\0b", { a: "\0" }, { "\0": "x" }, [1, { nested: ["ok", "a\0b"] }]]) {
+      expect(issues(create.safeParse({ ...validProduct, metadata }))).toEqual([`metadata: ${NUL_ERROR}`]);
+      expect(issues(update.safeParse({ metadata }))).toEqual([`metadata: ${NUL_ERROR}`]);
+    }
+    expect(create.safeParse({ ...validProduct, metadata: { a: "ok", b: [1, true, null] } }).success).toBe(true);
+  });
+
+  it("refuses NUL in search and text filters, in REST queries and MCP where", () => {
+    expect(issues(list.safeParse({ search: "a\0b" }))).toEqual([`search: ${NUL_ERROR}`]);
+    expect(issues(filter.safeParse({ name: "a\0b" }))).toEqual([`name.eq: ${NUL_ERROR}`]);
+    expect(issues(filter.safeParse({ name: { ne: "a\0b", contains: "x\0y", in: "ok,a\0b" } }))).toEqual([
+      `name.ne: ${NUL_ERROR}`,
+      `name.in.1: ${NUL_ERROR}`,
+      `name.contains: ${NUL_ERROR}`,
+    ]);
+    expect(issues(where.safeParse({ name: "a\0b" }))).toEqual([`name.eq: ${NUL_ERROR}`]);
+    expect(issues(where.safeParse({ name: { contains: "a\0b", in: ["ok", "a\0b"] } }))).toEqual([
+      `name.in.1: ${NUL_ERROR}`,
+      `name.contains: ${NUL_ERROR}`,
+    ]);
+  });
+});

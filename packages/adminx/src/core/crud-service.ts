@@ -24,6 +24,7 @@ import {
   aggregateColumns,
   dateColumns,
   getPrimaryKeyField,
+  instantColumns,
   isAutoTimestamp,
   isOperatorObject,
   sortableColumns,
@@ -70,6 +71,8 @@ export type GroupKey = { column: string; interval?: DateInterval };
 export type AggregateQuery = Pick<ListQuery, "filters" | "search" | "include"> &
   Partial<Record<AggregateFunction, string[]>> & {
     groupBy?: GroupKey[];
+    /** An IANA name: the date periods of timestamptz columns are this time zone's, not the database's. */
+    timeZone?: string;
     /** `count`, a grouped column, or a function of a column as `<function>.<column>`, such as `sum.price`. */
     sort?: Array<{ by: string; descending?: boolean }>;
     /** The most groups to return. */
@@ -85,6 +88,7 @@ const BAD_INPUT_CODES = new Set([
   "22003",
   "22007",
   "22008",
+  "22021",
   "22P02",
   "22P05",
   "23502",
@@ -320,6 +324,8 @@ const INTERVALS: Record<DateInterval, string> = {
   day: "'day'",
 };
 const FUNCTIONS: Record<AggregateFunction, string> = { sum: "SUM", avg: "AVG", min: "MIN", max: "MAX" };
+// What Postgres raises for a time zone it doesn't know.
+const INVALID_PARAMETER_VALUE = "22023";
 
 /** node-postgres returns COUNT, and SUM and AVG of integers, as text, because they can exceed JavaScript's numbers. */
 const toNumber = (value: unknown) => (value === null || value === undefined ? null : Number(value));
@@ -684,10 +690,18 @@ export class CrudService {
       (key, index, keys) =>
         groupable.has(key.column) && keys.findIndex(({ column }) => column === key.column) === index,
     );
+    const instants = new Set(instantColumns(entity));
+    // A column of instants as clocks in the requested time zone show it.
+    const localTime = (column: string) => {
+      if (!query.timeZone || !instants.has(column)) return quoteIdent(column);
+      params.push(query.timeZone);
+      return `${quoteIdent(column)} AT TIME ZONE $${params.length}`;
+    };
     const select = groups.map(({ column, interval }, index) => {
-      const name = quoteIdent(column);
       const value =
-        interval && dates.has(column) ? `to_char(date_trunc(${INTERVALS[interval]}, ${name}), 'YYYY-MM-DD')` : name;
+        interval && dates.has(column)
+          ? `to_char(date_trunc(${INTERVALS[interval]}, ${localTime(column)}), 'YYYY-MM-DD')`
+          : quoteIdent(column);
       return `${value} AS "g${index}"`;
     });
     select.push('COUNT(*) AS "count"');
@@ -756,6 +770,11 @@ export class CrudService {
         hasMore: rows.length > limit,
       });
     } catch (error) {
+      // Postgres and Node don't know exactly the same time zones.
+      const { code, message } = error as PgError;
+      if (query.timeZone && code === INVALID_PARAMETER_VALUE) {
+        return ServiceResponse.failure(message, null, StatusCodes.BAD_REQUEST);
+      }
       return toFailure("aggregate", error, this.options);
     }
   }

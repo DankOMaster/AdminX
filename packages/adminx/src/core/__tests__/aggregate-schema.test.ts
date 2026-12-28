@@ -29,6 +29,26 @@ describe("generateAggregateQuerySchema", () => {
     });
   });
 
+  it.each(["Asia/Kathmandu", "america/argentina/buenos_aires", "Etc/GMT+5", "UTC"])(
+    "takes the time zone %s",
+    (timeZone) => {
+      expect(schema.parse({ timeZone }).timeZone).toBe(timeZone);
+      expect(generateAggregateInputSchema(ProductEntity).parse({ timeZone }).timeZone).toBe(timeZone);
+    },
+  );
+
+  // Postgres reads an offset with the opposite sign, and an abbreviation such as CET without its daylight saving time.
+  it.each(["Mars/Olympus_Mons", "+05:45", "CET", "Kathmandu", ""])("refuses the time zone %j", (timeZone) => {
+    const reason = `timeZone: Unknown time zone "${timeZone}". Give an IANA name, such as Asia/Kathmandu, Europe/London or UTC`;
+    expect(issues(schema.safeParse({ timeZone }))).toEqual([reason]);
+    expect(issues(generateAggregateInputSchema(ProductEntity).safeParse({ timeZone }))).toEqual([reason]);
+  });
+
+  it("takes no time zone without a date column", () => {
+    expect(schema.safeParse({ timeZone: "UTC" }).success).toBe(true);
+    expect(generateAggregateQuerySchema(CodeEntity).safeParse({ timeZone: "UTC" }).success).toBe(false);
+  });
+
   it("returns 100 groups by default, and 1000 at most", () => {
     expect(schema.parse({}).limit).toBe(100);
     expect(schema.safeParse({ limit: "1001" }).success).toBe(false);

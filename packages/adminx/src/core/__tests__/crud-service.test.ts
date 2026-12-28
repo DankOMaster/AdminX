@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CodeEntity, PersonEntity, ProductEntity } from "../../__tests__/fixtures";
+import { CodeEntity, EveryTypeEntity, PersonEntity, ProductEntity } from "../../__tests__/fixtures";
 import { type FieldDefinition, type IEntity, defineEntity } from "../../entities";
 import { CrudService } from "../crud-service";
 
@@ -132,6 +132,33 @@ describe("CrudService", () => {
       ],
       hasMore: true,
     });
+  });
+
+  it("groups a timestamptz column by date in the time zone, bound as a parameter", async () => {
+    query.mockResolvedValue({ rows: [] });
+    await crudService.aggregate(EveryTypeEntity, {
+      filters: { label: "a" },
+      groupBy: [
+        { column: "happened_at", interval: "day" },
+        { column: "starts_at", interval: "day" },
+        { column: "due_on", interval: "day" },
+      ],
+      timeZone: "Asia/Kathmandu",
+    });
+    expect(query).toHaveBeenCalledWith(
+      `SELECT to_char(date_trunc('day', "happened_at" AT TIME ZONE $1), 'YYYY-MM-DD') AS "g0", to_char(date_trunc('day', "starts_at"), 'YYYY-MM-DD') AS "g1", to_char(date_trunc('day', "due_on"), 'YYYY-MM-DD') AS "g2", COUNT(*) AS "count" FROM "every_types" WHERE "label" = $2 GROUP BY 1, 2, 3 ORDER BY "g0", "g1", "g2" LIMIT $3`,
+      ["Asia/Kathmandu", "a", 101],
+    );
+  });
+
+  it("answers 400 when Postgres doesn't know the time zone", async () => {
+    query.mockRejectedValue(Object.assign(new Error('time zone "US/Pacific-New" not recognized'), { code: "22023" }));
+    const result = await crudService.aggregate(EveryTypeEntity, {
+      groupBy: [{ column: "happened_at", interval: "day" }],
+      timeZone: "US/Pacific-New",
+    });
+    expect(result.statusCode).toBe(400);
+    expect(result.message).toBe('time zone "US/Pacific-New" not recognized');
   });
 
   it("computes a function the sort names, and leaves out what the entity can't aggregate", async () => {
@@ -287,6 +314,15 @@ describe("CrudService", () => {
 
     query.mockRejectedValueOnce(Object.assign(new Error('null value in column "name"'), { code: "23502" }));
     expect((await crudService.create(ProductEntity, {})).statusCode).toBe(400);
+
+    // Postgres error codes for NUL bytes in UTF-8 text (22021) and \u0000 escapes in jsonb (22P05).
+    query.mockRejectedValueOnce(
+      Object.assign(new Error('invalid byte sequence for encoding "UTF8": 0x00'), { code: "22021" }),
+    );
+    expect((await crudService.create(ProductEntity, { name: "a\0b" })).statusCode).toBe(400);
+
+    query.mockRejectedValueOnce(Object.assign(new Error("unsupported Unicode escape sequence"), { code: "22P05" }));
+    expect((await crudService.create(ProductEntity, { metadata: '{"a":"\\u0000"}' })).statusCode).toBe(400);
   });
 
   it("names the columns a constraint error is about", async () => {

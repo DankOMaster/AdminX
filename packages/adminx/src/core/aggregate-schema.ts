@@ -42,6 +42,7 @@ export const AGGREGATE_PARAMS = new Set<string>([
   "limit",
   "search",
   "include",
+  "timeZone",
 ]);
 
 const FUNCTION_HINTS: Record<AggregateFunction, string> = {
@@ -57,6 +58,33 @@ const SORT_HINT =
   "Sort groups by count, a grouped column, or a function of a column such as sum.price, which is then computed too. Groups are then ordered by the grouped columns.";
 
 const INCLUDE_HINT = "Records to put into each group, next to the grouped column that refers to them.";
+
+const TIME_ZONE_HINT =
+  "An IANA time zone, such as Asia/Kathmandu, in which the date periods of timestamptz columns begin and end. Without it, they follow the database's time zone.";
+
+// Postgres reads an offset such as +05:45 with the opposite sign, and an abbreviation such as CET without its daylight
+// saving time, so only UTC and names with an area are taken.
+const TIME_ZONE_NAME = /^(UTC|[a-z]+(\/[\w+-]+)+)$/i;
+
+const isTimeZone = (name: string): boolean => {
+  if (!TIME_ZONE_NAME.test(name)) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false; // Intl throws a RangeError for a name it doesn't know.
+  }
+};
+
+/** `timeZone`, for an entity with date columns to group. */
+const timeZoneShape = (entity: IEntity): Shape => {
+  if (!dateColumns(entity).length) return {};
+  const timeZone = z.string().refine(isTimeZone, {
+    error: ({ input }) =>
+      `Unknown time zone "${input}". Give an IANA name, such as Asia/Kathmandu, Europe/London or UTC`,
+  });
+  return { timeZone: timeZone.optional().describe(TIME_ZONE_HINT) };
+};
 
 /** What can be sorted by: the row count, a column that can be grouped, and every function of a column it takes. */
 const sortKeys = (entity: IEntity): [string, ...string[]] => [
@@ -198,14 +226,15 @@ const aggregateParamsShape = (entity: IEntity, entities: readonly IEntity[]): Sh
     .max(AGGREGATE_LIMIT.max)
     .default(AGGREGATE_LIMIT.default)
     .describe("The most groups to return."),
+  ...timeZoneShape(entity),
   ...searchShape(entity, entities),
   ...includeShape(entity, entities, INCLUDE_HINT),
 });
 
 /**
  * GET /api/<table>/aggregate query: the column filters (a column named like an aggregate parameter is left out), plus
- * groupBy, the functions the entity has columns for, sort, limit and, where the entity has what they're about, search
- * and include.
+ * groupBy, the functions the entity has columns for, sort, limit and, where the entity has what they're about,
+ * timeZone, search and include.
  */
 export const generateAggregateQuerySchema = (entity: IEntity, entities: readonly IEntity[] = [entity]) =>
   z
@@ -264,6 +293,7 @@ export const generateAggregateInputSchema = (entity: IEntity, entities: readonly
       .max(AGGREGATE_LIMIT.max)
       .default(AGGREGATE_LIMIT.default)
       .describe("The most groups to return."),
+    ...timeZoneShape(entity),
     ...searchShape(entity, entities),
     ...generateIncludeSchema(entity, entities, INCLUDE_HINT),
   };

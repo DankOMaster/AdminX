@@ -150,6 +150,18 @@ describe("POST /:table/import", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("refuses NUL characters, which Postgres can't store, in a file, in its JSON and in an export's search", async () => {
+    expect((await post("codes/import", "id,meaning\na,b\0d\n")).status).toBe(400);
+    const { status, body } = await post(
+      "every_types/import",
+      `label,status,rank,price,is_active,happened_at,details\na,draft,1,1,yes,2026-01-02,"{""a"": ""\\u0000""}"\n`,
+    );
+    expect(status).toBe(400);
+    expect(body.message).toContain("Row 2, details: Can't contain a NUL character");
+    expect((await fetch(`${baseUrl}/api/codes/export?search=%00`)).status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("finds the row that a conflict is about", async () => {
     const detail = "Key (id)=(b) already exists.";
     query.mockRejectedValue(Object.assign(new Error("duplicate key"), { code: "23505", detail }));

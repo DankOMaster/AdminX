@@ -46,8 +46,9 @@ export const createCrudRouter = (
     "/aggregate",
     validateRequest({ query: AggregateQuerySchema }),
     asyncHandler(async (_req, res) => {
-      const { groupBy, sum, avg, min, max, sort, limit, search, include, ...filters } = res.locals.validated.query;
-      const query = { filters, search, include, groupBy, sum, avg, min, max, sort, limit };
+      const { groupBy, sum, avg, min, max, sort, limit, timeZone, search, include, ...filters } =
+        res.locals.validated.query;
+      const query = { filters, search, include, groupBy, sum, avg, min, max, sort, limit, timeZone };
       handleServiceResponse(await crudService.aggregate(entity, query), res);
     }),
   );

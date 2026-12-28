@@ -95,7 +95,7 @@ In this repository, the entities live in the playground. In a project that uses 
 
 ### Rules for definitions
 
-- **Names:** `key` is the plural table name, such as `blog_posts` or `blogPosts`; the table name is its snake_case form. Field keys may be camelCase; their column names are snake_case. Names use letters, digits and underscores, start with a letter or underscore, and have at most 63 characters. They appear in URLs (`/api/<table>`) and tool names (`<table>_list`), and AdminX refuses to start if one is invalid. Avoid the column names `page`, `sort`, `search`, `include`, `limit`, `sum`, `avg`, `min` and `max`: the list and aggregate endpoints' parameters use them, so such a column can't be filtered in their query strings.
+- **Names:** `key` is the plural table name, such as `blog_posts` or `blogPosts`; the table name is its snake_case form. Field keys may be camelCase; their column names are snake_case. Names use letters, digits and underscores, start with a letter or underscore, and have at most 63 characters. They appear in URLs (`/api/<table>`) and tool names (`<table>_list`), and AdminX refuses to start if one is invalid. Avoid the column names `page`, `sort`, `search`, `include`, `limit`, `sum`, `avg`, `min`, `max` and `timeZone`: the list and aggregate endpoints' parameters use them, so such a column can't be filtered in their query strings.
 - **Primary key:** leave it out: AdminX adds an `id` uuid that Postgres generates. Define a field with `key: "id"` only for another type, such as `{ key: "id", dbConfig: { type: "integer" } }`.
 - **Types:** pick `dbConfig.type`. AdminX picks the matching `inputOptions.type`, so set it only to choose another input:
 
