@@ -42,6 +42,7 @@ pnpm dev                                     # the playground's API on :8080, th
 | `packages/adminx/src/http/`, `src/openapi/`, `src/mcp/` | Express routes, the OpenAPI docs and llms.txt, and the MCP server |
 | `packages/adminx/src/adminx.ts`, `src/cli/` | The `adminx()` middleware and the `adminx` CLI |
 | `packages/adminx/src/migrate/` | Compares the tables in the database with the definitions, at startup and for `adminx migrate` ([docs/migrations.md](docs/migrations.md)) |
+| `packages/adminx/src/pull/` | `adminx pull`, which writes definitions from the tables of a database ([docs/existing-database.md](docs/existing-database.md)) |
 | `packages/adminx/src/builder/` | `adminx mcp`, the MCP server that lets agents add and change entities ([docs/builder.md](docs/builder.md)) |
 | `packages/admin-ui/src/` | The admin panel: a Vite and React app, built into the package |
 | `packages/adminx/GUIDE.md`, `packages/admin-ui/README.md` | How each package works, file by file, and how to extend it |

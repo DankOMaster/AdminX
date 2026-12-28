@@ -620,6 +620,32 @@ export const generateIncludeSchema = (
   return { include: include.optional().describe(hint) };
 };
 
+/** What a list takes and an export doesn't: it has no pages, and a CSV file has no records inside records. */
+const NOT_FOR_EXPORT = new Set(["page", "pageSize", "include"]);
+const exportShape = (shape: Shape): Shape =>
+  Object.fromEntries(Object.entries(shape).filter(([name]) => !NOT_FOR_EXPORT.has(name)));
+
+/** GET export query: the list's filters, `sort` and `search`. */
+export const generateExportQuerySchema = (entity: IEntity, entities: readonly IEntity[] = [entity]) =>
+  z.object(exportShape(generateListQuerySchema(entity, entities).shape)).strict();
+
+/** The export query string for the API docs. */
+export const generateExportQueryDocsSchema = (entity: IEntity, entities: readonly IEntity[] = [entity]) =>
+  z.object(exportShape(generateListQueryDocsSchema(entity, entities).shape));
+
+/** POST import query. */
+export const importQuerySchema = () =>
+  z
+    .object({
+      existing: z
+        .enum(["refuse", "update"])
+        .default("refuse")
+        .describe(
+          "What to do about a record whose id is in the table already: `refuse` imports nothing, and `update` changes that record in the columns that the file has.",
+        ),
+    })
+    .strict();
+
 /** The primary key as a JSON value, for MCP tools. REST reads it from the URL instead (see crud-model). */
 export const generateIdSchema = (entity: IEntity) => {
   const field = getPrimaryKeyField(entity);

@@ -135,7 +135,7 @@ If a value can't be converted, nothing is changed, and `migrate` says which valu
 
 Every other change, such as `timestamptz` to `date`, is made only when the column has no values. Otherwise, keep the old field and add another one, or start over with an empty column as above.
 
-A column that can already hold every value of the new type isn't changed. For example, a `text` column stays `text` when the field becomes a `varchar`: the API checks the length of new values. The primary key keeps its type, because other tables may refer to it.
+A column that can already hold every value of the new type isn't changed. For example, a `text` column stays `text` when the field becomes a `varchar`: the API checks the length of new values. And a `VARCHAR(80)` that something else made fits a `varchar` field with `maxLength: 80`. The primary key keeps its type, because other tables may refer to it.
 
 ## References to other tables
 

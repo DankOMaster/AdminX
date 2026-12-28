@@ -58,7 +58,7 @@ Run these scripts from `packages/admin-ui/`, or from the root with `pnpm --filte
 | Path | File | Shows |
 | --- | --- | --- |
 | `/` | `src/pages/dashboard-page.tsx` | The dashboard: a card for each entity with its record count, and links to the API docs, the Connect page and the entity viewer |
-| `/<table>/list` | `src/pages/list-page.tsx` | An entity's records, with search, sorting, pages, column choice, editing and deleting |
+| `/<table>/list` | `src/pages/list-page.tsx` | An entity's records, with search, filters, sorting, pages, column choice, editing and deleting, and CSV export and import |
 | `/<table>/create` | `src/pages/create-page.tsx` | The form for a new record |
 | `/<table>/<id>` | `src/pages/record-page.tsx` | One record, whole, with a URL to share |
 | `/entities` | `src/pages/entities-page.tsx` | The entity viewer: every entity's definition |
@@ -92,6 +92,7 @@ src/
     app-sidebar.tsx                the sidebar, built from config.json
     edit-dialog.tsx                the edit form, in a dialog
     delete-confirmation-dialog.tsx asks before deleting
+    import-dialog.tsx              imports a CSV file, and shows what to correct in it
     admin/form/form-builder.tsx    the create or edit form for any entity
     admin/form/field-input.tsx     the input for each field type
     admin/form/record-select.tsx   the record picker, for fields that refer to another entity
@@ -152,11 +153,12 @@ sequenceDiagram
 | `getAllEntities(table, { page, pageSize, sort?, search?, include?, filters? })` | `GET /api/<table>`, with those query parameters |
 | `getEntity(id, table, include?)` | `GET /api/<table>/<id>`, with the related records that `include` names |
 | `countEntities(table)` | `GET /api/<table>?page=1&pageSize=1`. It resolves to the response's `total`, or `undefined` when the request fails. |
+| `importEntities(table, file, { update })` | `POST /api/<table>/import`, with the file as the body. The result also has `problems`: each with its row, its column and a message. |
 | `createEntity(table, data)` | `POST /api/<table>` |
 | `editEntity(id, table, changes)` | `PATCH /api/<table>/<id>` |
 | `deleteEntity(id, table)` | `DELETE /api/<table>/<id>` |
 
-`/api` stands for `config.paths.api`, which includes the path AdminX is mounted at.
+`/api` stands for `config.paths.api`, which includes the path AdminX is mounted at. `exportUrl(apiPath, table, { sort, search, filters })` is the address of an export, for a link.
 
 ## Routing under a base path
 
@@ -186,7 +188,7 @@ Below the cards are links to the API docs (in a new tab), to Connect an AI clien
 
 ## The list page
 
-[`list-page.tsx`](src/pages/list-page.tsx) renders `EntityList`, under a header with the entity's plural name, its `display.description` and a button for a new record. It's keyed by the table name, so switching entities starts fresh on the first page.
+[`list-page.tsx`](src/pages/list-page.tsx) renders `EntityList`, under a header with the entity's plural name, its `display.description`, and buttons to import a CSV file, to export one, and for a new record. It's keyed by the table name, so switching entities starts fresh on the first page.
 
 - **State:** the page and page size (25 rows by default), the sort, the search box's text and the search that's running, the column filters, the record waiting for delete confirmation, and a reload counter.
 - **Requests:** the state becomes the list endpoint's parameters: `page`, `pageSize`, `sort` (such as `-created_at,name`), `search` and the [filters](../../docs/api.md#filters), such as `price[lte]=20`. `include` asks for the [related records](../../docs/api.md#related-records) of every column that refers to another entity. When the parameters change, the page calls `getAllEntities`.
@@ -197,7 +199,9 @@ Below the cards are links to the API docs (in a new tab), to Connect an AI clien
 - **Empty states:** an entity with no records says so, with a button for the first one. Filters that match nothing say so, with a button that clears them, and a search that matches nothing names the search, with a button that clears it. Each is keyed to the request that ran, not the text being typed.
 - **Past the last page:** if a page comes back empty while earlier pages have rows, as after deleting the last record on the last page, the table shows the last page instead.
 - **Deleting** asks first, in a dialog with the [record's name](../../docs/entities.md#a-records-name). When other entities refer to this one, the dialog also says what happens to their records (`describeDeletion` from `adminxjs/entities`). Its Delete button sends one request and reads "Deleting…" until the API answers; the buttons are disabled meanwhile, and Escape doesn't close the dialog. It closes once the record is deleted. If the API refuses, an error toast shows and the dialog stays open, so you can try again or cancel.
-- **Reloading:** after an edit or a delete, the reload counter changes, and the page loads again.
+- **Export CSV** is a link to the [export](../../docs/api.md#exporting-csv) with the page's filters, search and sort, so the browser downloads the file itself and the page never holds it.
+- **Import CSV** opens [`ImportDialog`](src/components/import-dialog.tsx), which sends a file to the [import](../../docs/api.md#importing-csv). It names the columns that the file needs. When the API refuses the file, the dialog stays open and lists each problem with its row and column.
+- **Reloading:** after an edit, a delete or an import, the reload counter changes, and the page loads again.
 
 [`DataTable`](src/components/admin/datas/data-table.tsx) is a [TanStack Table](https://tanstack.com/table) 9 in manual mode. [`table-features.ts`](src/components/admin/datas/table-features.ts) registers the features it uses: pages, sorting and hiding columns. Register another there before you use its options or methods. It shows the rows it's given, and reports page, page size and sort changes to the list page. It offers:
 

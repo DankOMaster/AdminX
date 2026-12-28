@@ -219,9 +219,12 @@ const renameColumns = (draft: Draft) => {
   }
 };
 
+const holdsAll = (live: LiveType, { field }: ColumnSpec) =>
+  holds(live, field.dbConfig.type, field.saveOptions?.maxLength);
+
 const needsAnotherType = (column: LiveColumn, spec: ColumnSpec) => {
   const live = parseType(column.type);
-  return live !== undefined && !holds(live, spec.field.dbConfig.type);
+  return live !== undefined && !holdsAll(live, spec);
 };
 
 const dropColumns = (draft: Draft) => {
@@ -428,10 +431,12 @@ const matchType = (draft: Draft, column: DraftColumn, spec: ColumnSpec) => {
   const live = parseType(column.type);
   if (!live) {
     draft.notes.push(`${spec.name} is ${column.type}, a type that AdminX doesn't use. It stays as it is.`);
-  } else if (!holds(live, spec.field.dbConfig.type)) {
+  } else if (!holdsAll(live, spec)) {
     changeType(draft, column, spec, live);
   } else if (live.type !== spec.field.dbConfig.type) {
-    draft.notes.push(`${spec.name} stays ${describeType(column.type)}, which holds every ${spec.type} value.`);
+    const { type } = spec.field.dbConfig;
+    const what = holds(live, type) ? `${spec.type} value` : `value of ${spec.field.saveOptions?.maxLength} characters`;
+    draft.notes.push(`${spec.name} stays ${describeType(column.type)}, which holds every ${what}.`);
   }
 };
 

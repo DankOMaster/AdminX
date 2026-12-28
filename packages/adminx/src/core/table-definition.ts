@@ -74,7 +74,7 @@ export const columnSpecs = (entity: IEntity, entities: readonly IEntity[] = [ent
     }
     // The service sets "update" columns to now() on every UPDATE; see CrudService.update.
     if (autoTimestamp) {
-      return { ...column, primaryKey: false, required: true, unique: false, filledBy: "DEFAULT now()" };
+      return { ...column, primaryKey: false, required: !nullable, unique: false, filledBy: "DEFAULT now()" };
     }
     const target = targetOf(field, entities);
     return { ...column, primaryKey: false, required: !nullable, unique, ...(target && { target }) };
