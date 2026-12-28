@@ -44,7 +44,7 @@ Every project gets these pages. The shop in the pictures is [three JSON files an
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/list.webp" alt="The orders list with each order's customer, searched for shipped orders and sorted by date"><br>
-      <b>Lists.</b> Search, filter, sort and page through the records, and choose the columns to show. Orders show their customer's name. Export what you see as CSV, or import a file.
+      <b>Lists.</b> Search, filter, sort and page through the records, and choose the columns to show. The URL keeps all of that, so you can share what you see. Orders show their customer's name. Export the rows as CSV, or import a file.
     </td>
   </tr>
   <tr>
@@ -85,6 +85,12 @@ Every project gets these pages. The shop in the pictures is [three JSON files an
     <td valign="top">
       <img src="docs/images/designer.webp" alt="The entity designer, showing the code of a new suppliers entity"><br>
       <b>Entity designer.</b> Fill in a form, and copy the definition it writes into your project.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <img src="docs/images/dark.webp" alt="The list of products on a dark page"><br>
+      <b>Light or dark.</b> The panel follows your system's setting, and the menu at the top right changes it.
     </td>
   </tr>
 </table>
@@ -365,7 +371,8 @@ Every entity has an `id`, a UUID that Postgres generates. Define a field with th
 | `key` | The field's name. |
 | `dbConfig.type` | The column type, from the table above. |
 | `dbConfig.columnName` | The column, and the property in the API. Default: the key in snake_case. |
-| `dbConfig.nullable` | Lets the value be left out or `null`. Without it, a value is required. |
+| `dbConfig.nullable` | Lets the value be left out or `null`. Without it, a value is required, unless there's a `default`. |
+| `dbConfig.default` | What a new record gets when nobody gives it a value, such as `"todo"` or `false`. The field is then optional on create, and forms start with it. |
 | `dbConfig.unique` | Refuses a value that another record has, with a 409. |
 | `dbConfig.indexed` | Adds an index, for columns that are often filtered. |
 | `dbConfig.references` | The key of the entity whose record this column holds the id of. |

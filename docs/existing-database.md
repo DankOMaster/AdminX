@@ -88,6 +88,7 @@ A definition says only what AdminX wouldn't work out by itself. This is `entitie
 | `NOT NULL`, or not | A required field, or a `nullable` one |
 | Unique columns and indexes, except those with a condition or an expression | `unique`, `indexed` and `dbConfig.indexes` |
 | A time that defaults to `now()` | [`autoTimestamp`](entities.md#timestamps), so people can't set it. It's `"update"` for names such as `updated_at`, and AdminX then sets the time on each update. |
+| A default that's one fixed value, such as `'new'` or `0` | [`default`](entities.md#default-values) |
 | Comments on tables and columns | The entity's description, and the fields' help texts |
 
 Types that AdminX doesn't have become the closest one it does. The column in the database keeps its type:
@@ -101,7 +102,7 @@ Types that AdminX doesn't have become the closest one it does. The column in the
 | `varchar` without a length, and with one over 255 | `text` | A length becomes the field's `maxLength`. |
 | A domain | What its base type becomes | Postgres still checks the domain's own rules, and a value that breaks one gets a 400. |
 
-Defaults other than an id's and a time's aren't part of a definition. So a required column with a default still needs a value from the API and the forms.
+Other defaults, such as `gen_random_uuid()` in a column that isn't the id, or a sequence, aren't part of a definition. They stay in the table, but a required column with one still needs a value from the API and the forms. So does a `unique` column with a fixed default.
 
 The definitions are yours from then on. Add [labels, options and rules](entities.md) to them: nothing in the database depends on those.
 

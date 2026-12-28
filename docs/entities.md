@@ -5,7 +5,7 @@ An entity describes one table: its columns, how each column is validated, and ho
 - [Defining an entity](#defining-an-entity)
 - [In a JSON file](#in-a-json-file)
 - [Checks](#checks)
-- [Defaults](#defaults)
+- [What you can leave out](#what-you-can-leave-out)
 - [Entity options](#entity-options)
 - [Field options](#field-options)
 - [Column types](#column-types)
@@ -49,7 +49,7 @@ For tables that you have already, [`adminx pull`](existing-database.md) writes t
 
 ## In a JSON file
 
-A definition can also be a JSON file, which is easier for tools and AI agents to write and check, and needs no import. It's the same object as in `defineEntity`, with the same options and [defaults](#defaults):
+A definition can also be a JSON file, which is easier for tools and AI agents to write and check, and needs no import. It's the same object as in `defineEntity`, with the same options and [what it leaves out](#what-you-can-leave-out) is filled in the same way:
 
 ```json
 {
@@ -101,12 +101,13 @@ They refuse:
 - two entities with the same key or table, and two fields with the same key or column
 - [references](#relations) to an entity that isn't there, or whose id has another type
 - an input that can't fill its column, such as a `checkbox` for a `varchar`, and options that are missing, repeated or unused
+- [default values](#default-values) that a new record couldn't have
 - [rules](#rules) that don't suit the column type or contradict each other, and patterns that aren't valid regular expressions
 - indexes and `titleFields` that name fields the entity doesn't have
 
 To run the checks in your own tools, call `findEntityProblems(definitions)` from `adminxjs`, or from `adminxjs/entities` in a browser. It takes a list of definitions, or any other JSON, and returns one `{ message, where, entity, path }` per problem, or an empty list for definitions AdminX accepts. Pass all the entities that refer to each other, or `{ partial: true }` as the third argument when some may be missing. `defineEntity` and `adminx()` throw an `EntityDefinitionError` with the same list in `problems`.
 
-## Defaults
+## What you can leave out
 
 `defineEntity` returns a complete entity (the `IEntity` type below), filling in whatever the definition leaves out:
 
@@ -157,6 +158,7 @@ interface IEntity {
 | `dbConfig.columnName` | The column name in Postgres, and the property name in API requests and responses. |
 | `dbConfig.type` | The column type. See [Column types](#column-types). |
 | `dbConfig.nullable` | Allows `NULL`: the property may be omitted or sent as `null`. Without it, the column is `NOT NULL`. |
+| `dbConfig.default` | The value a new record gets when nobody gives it one, such as `"todo"`, `0` or `false`. See [Default values](#default-values). |
 | `dbConfig.unique` | Adds a `UNIQUE` constraint. Duplicates are rejected with 409. |
 | `dbConfig.indexed` | Creates an index on the column. |
 | `dbConfig.references` | The key of the entity whose record the column holds the id of. See [Relations](#relations). |
@@ -229,6 +231,23 @@ A `multi-select` input stores any number of `selectOptions` values, as a JSON ar
 ```
 
 The API accepts an array of the listed values, such as `["ebook", "hardcover"]`, keeps each value once, and returns the array. An empty array is allowed unless the field has `inputOptions.required`. The admin panel shows a checkbox per option.
+
+## Default values
+
+`dbConfig.default` is what a new record gets when nobody gives the field a value:
+
+```json
+{ "key": "status", "dbConfig": { "type": "varchar", "default": "todo" } },
+{ "key": "isActive", "dbConfig": { "type": "boolean", "default": true } },
+{ "key": "tags", "dbConfig": { "type": "jsonb", "default": [] } }
+```
+
+- **On create,** the field is optional, in the API, the MCP tools and [CSV imports](api.md#importing-csv). It doesn't have to be `nullable` for that, so the column is never empty. `null` isn't the same as leaving it out: a `nullable` column stores it, and any other refuses it.
+- **On update,** nothing changes: a PATCH only touches what it's sent.
+- **In the admin panel,** the create form starts with it, and people can change it.
+- **In the table,** it's the column's `DEFAULT`, so rows that something else adds get it too. For a table that's there already, run [`adminx migrate`](migrations.md). When the column is new, the rows there get the default as well, so a required one doesn't need `--fill`.
+
+A default is one fixed value, and it has to be one that a create would accept: of the column's type, one of the `selectOptions`, and within the field's [rules](#rules). `saveOptions.transform` doesn't change it. Dates and times are ISO 8601 text, and a `timestamptz` needs an offset, such as `"2025-01-31T09:30:00Z"`. For the current time, use [`autoTimestamp`](#timestamps) instead. Ids, `unique` fields and fields with `references` can't have a default.
 
 ## Primary keys
 

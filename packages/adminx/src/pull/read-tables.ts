@@ -9,8 +9,6 @@ export type FoundColumn = LiveColumn & {
   options: string[] | null;
   /** Whether Postgres always generates the value, and refuses one from anybody else. */
   generated: boolean;
-  /** The default, as SQL. */
-  default: string | null;
   comment: string | null;
 };
 
@@ -48,12 +46,10 @@ SELECT c.relname AS name, obj_description(c.oid, 'pg_class') AS comment,
         WHERE e.enumtypid = CASE t.typtype WHEN 'd' THEN t.typbasetype ELSE t.oid END
       ),
       'generated', a.attgenerated <> '' OR a.attidentity = 'a',
-      'default', CASE a.attgenerated WHEN '' THEN pg_get_expr(d.adbin, d.adrelid) END,
       'comment', col_description(c.oid, a.attnum)
     ) ORDER BY a.attnum)
     FROM pg_attribute a
     JOIN pg_type t ON t.oid = a.atttypid
-    LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
     WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
   ), '[]') AS columns
 FROM pg_class c

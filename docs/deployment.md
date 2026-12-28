@@ -108,6 +108,8 @@ Don't set it to `true`: clients could send any `X-Forwarded-For` value and get a
 
 Add your public hostname to `mcp.allowedHosts` or `MCP_ALLOWED_HOSTS`, or the MCP endpoint refuses requests for it.
 
+Let requests through that are as large as [`api.importLimit`](configuration.md#options), 10 MB by default, or the proxy refuses larger [CSV imports](api.md#importing-csv) before AdminX sees them. nginx allows 1 MB unless you set `client_max_body_size`.
+
 ## CORS
 
 The admin panel and the API docs are served from the same origin as the API, so they need no CORS. Only allow the other web apps that call the API from a browser, with `CORS_ORIGIN` or `server.cors`:

@@ -160,6 +160,29 @@ describe("secrets", () => {
   });
 });
 
+describe("defaults", () => {
+  it("are kept when they're one value that the definition can have", () => {
+    const text = { type: "character varying(255)" };
+    const { field } = pullOne(
+      otherTable(
+        "orders",
+        {
+          status: { ...text, filled: true, default: "'new'::character varying" },
+          code: { ...text, filled: true, default: "'x'::character varying" },
+          token_count: { type: "integer", filled: true, default: "0" },
+          batch: { type: "uuid", filled: true, default: "gen_random_uuid()" },
+        },
+        { indexes: [index(["code"], { unique: true })] },
+      ),
+    );
+    expect(field("status")?.dbConfig.default).toBe("new");
+    expect(field("token_count")?.dbConfig.default).toBe(0);
+    expect(field("code")?.dbConfig).toMatchObject({ unique: true });
+    expect(field("code")?.dbConfig).not.toHaveProperty("default");
+    expect(field("batch")?.dbConfig).not.toHaveProperty("default");
+  });
+});
+
 describe("the current time", () => {
   const typed = { type: "timestamp with time zone", filled: true };
 

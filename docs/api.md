@@ -294,13 +294,13 @@ curl -X POST http://localhost:8080/api/products/import \
 | --- | --- | --- |
 | `existing` | `refuse` | What to do about a row whose id a record has already. `refuse` imports nothing, and answers with a 409. `update` changes that record. Columns that the file doesn't have keep their values. |
 
-So to change many records at once, export them, edit the file, and import it with `?existing=update`. The file has to have the id and every required column. A row without an id, or with one that no record has, becomes a new record.
+So to change many records at once, export them, edit the file, and import it with `?existing=update`. The file has to have the id and every required column. [Defaults](entities.md#default-values) are only for the new records. A row without an id, or with one that no record has, becomes a new record.
 
 What a file can look like:
 
-- **Columns** can be in any order, and are named after the column, the field's key or its label, in upper or lower case. Leave out the ones that can be empty, and an id that Postgres generates. A name that the entity doesn't have is a 400 that suggests the closest one.
+- **Columns** can be in any order, and are named after the column, the field's key or its label, in upper or lower case. Leave out the ones that can be empty or have a [default](entities.md#default-values), and an id that Postgres generates. A name that the entity doesn't have is a 400 that suggests the closest one.
 - **Separators** can be commas, semicolons or tabs. Quote cells that contain one, as `"Paperback, signed"`.
-- **An empty cell** is no value (`NULL`) in a column that can be empty. In a required text column, it's empty text.
+- **An empty cell** is no value (`NULL`) in a column that can be empty. In any other column with a [default](entities.md#default-values), it's the default, unless it's in quotes (`""`). In a required text column without one, it's empty text.
 - **Booleans** can be `true`, `yes`, `y`, `t` or `1`, and `false`, `no`, `n`, `f` or `0`.
 - **Dates and times** are [ISO 8601](#dates-and-times). Times as Postgres writes them, such as `2025-01-31 09:30:00+00`, work too.
 - **`jsonb` columns** take JSON. A [multi-select](entities.md#multi-select) also takes its options separated by commas, such as `"hardcover,ebook"`.
@@ -314,7 +314,7 @@ Neither has an MCP tool. An agent that needs many rows can call these endpoints 
 
 ## Creating, updating and deleting
 
-- **`POST`** takes every column except a generated id and nullable columns. Properties that aren't columns are ignored. It returns 201 and the created row, including generated values.
+- **`POST`** needs every column except a generated id, nullable columns and those with a [default](entities.md#default-values). Properties that aren't columns are ignored. It returns 201 and the created row, including generated values.
 - **`PATCH`** takes at least one column and can't change the id. It returns 200 and the updated row.
 - **`DELETE`** returns 200 with `responseObject: null`. When records refer to this one, [`onDelete`](entities.md#when-a-record-is-deleted) in their definition says whether they're deleted too, are emptied, or keep it from being deleted with a 409.
 

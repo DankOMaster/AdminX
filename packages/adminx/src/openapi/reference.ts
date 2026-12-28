@@ -20,6 +20,7 @@ import {
   instantColumns,
   isAutoTimestamp,
   isMultiSelect,
+  isRequiredOnCreate,
   sortNames,
   sortableColumns,
   withArticle,
@@ -88,6 +89,7 @@ const fieldNotes = (entity: IEntity, entities: readonly IEntity[], field: Entity
   const notes: string[] = [];
   if (field === primaryKey) notes.push(hasGeneratedPrimaryKey(field) ? "Primary key, generated" : "Primary key");
   if (field.dbConfig.unique && field !== primaryKey) notes.push("Unique");
+  if (field.dbConfig.default !== undefined) notes.push(`${code(JSON.stringify(field.dbConfig.default))} by default`);
   const reference = referencesOf(entity, entities).find((candidate) => candidate.field === field);
   if (reference) {
     const { singularName, pluralName } = reference.target.display;
@@ -112,8 +114,7 @@ const fieldNotes = (entity: IEntity, entities: readonly IEntity[], field: Entity
 
 const requiredOnCreate = (entity: IEntity, field: EntityField): string => {
   if (isAutoTimestamp(field)) return "Set by the server";
-  if (field === getPrimaryKeyField(entity) && hasGeneratedPrimaryKey(field)) return "No";
-  return field.dbConfig.nullable ? "No" : "Yes";
+  return isRequiredOnCreate(entity, field) ? "Yes" : "No";
 };
 
 const entitySection = (

@@ -14,6 +14,7 @@ import {
   searchesOf,
 } from "@/entities";
 import { TEXT_TYPES } from "@/entities/columns";
+import { isIsoDateTime } from "@/entities/defaults";
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 
@@ -21,6 +22,7 @@ import {
   type EntityField,
   getPrimaryKeyField,
   hasGeneratedPrimaryKey,
+  hasNul,
   isAutoTimestamp,
   isMultiSelect,
   isOperatorObject,
@@ -67,30 +69,14 @@ const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 // Postgres can't store U+0000 in text or jsonb, so refuse it here rather than letting the database fail with a 500.
 const NO_NUL_ERROR = "Can't contain a NUL character (U+0000)";
 
-/** True when a value is a string with U+0000, or a JSON array/object holding one in any string or key. */
-const hasNul = (value: unknown, seen = new Set<object>()): boolean => {
-  if (typeof value === "string") return value.includes("\0");
-  if (value === null || typeof value !== "object" || seen.has(value)) return false;
-  seen.add(value);
-  if (Array.isArray(value)) return value.some((item) => hasNul(item, seen));
-  return Object.entries(value).some(([key, entry]) => key.includes("\0") || hasNul(entry, seen));
-};
-
 export const noNulString = () => z.string().refine((value) => !value.includes("\0"), { error: NO_NUL_ERROR });
 
 // ISO 8601 only, checked here rather than left to Postgres: it reads other formats, such as 01/02/2024, by its
 // DateStyle setting, and refuses some only after a query has run.
 const isoDate = () => z.iso.date({ error: "Invalid date. Use YYYY-MM-DD, such as 2025-01-31" });
 
-/** A date and time, with or without seconds and an offset, or a date alone (midnight). */
-const ISO_DATE_TIME = z.union([
-  z.iso.date(),
-  z.iso.datetime({ local: true, offset: true }),
-  // Without it, Zod takes minutes without seconds only when there's no offset: 09:30, but not 09:30Z.
-  z.iso.datetime({ local: true, offset: true, precision: -1 }),
-]);
 const isoDateTime = () =>
-  z.string().refine((value) => ISO_DATE_TIME.safeParse(value).success, {
+  z.string().refine((value) => isIsoDateTime(value), {
     error: "Invalid date-time. Use ISO 8601, such as 2025-01-31T09:30:00Z, 2025-01-31T09:30:00+05:45 or 2025-01-31",
   });
 
@@ -277,16 +263,18 @@ export const generateReadSchema = (entity: IEntity, entities: readonly IEntity[]
 
 /**
  * POST body. Keys that aren't entity columns are stripped when parsing, and so are columns the database sets
- * (`autoTimestamp`). A uuid or integer primary key is optional because Postgres generates it.
+ * (`autoTimestamp`). A uuid or integer primary key is optional because Postgres generates it, and so is a field with a
+ * default. The schema only says what that is: `CrudService` fills it in, and only for records that are new.
  */
 export const generateCreateSchema = (entity: IEntity, entities: readonly IEntity[] = [entity]) => {
   const primaryKey = getPrimaryKeyField(entity);
   const shape: Shape = {};
   for (const field of entity.fields) {
     if (isAutoTimestamp(field)) continue;
+    const { columnName, default: value } = field.dbConfig;
     const schema = inputSchema(field, entities);
-    shape[field.dbConfig.columnName] =
-      field === primaryKey && hasGeneratedPrimaryKey(field) ? schema.optional() : schema;
+    if (value !== undefined) shape[columnName] = schema.optional().openapi({ default: value });
+    else shape[columnName] = field === primaryKey && hasGeneratedPrimaryKey(field) ? schema.optional() : schema;
   }
   return z.object(shape);
 };
@@ -301,7 +289,9 @@ export const generateUpdateSchema = (
 ) => {
   const primaryKey = getPrimaryKeyField(entity).dbConfig.columnName;
   const shape: Shape = Object.fromEntries(
-    Object.entries(generateCreateSchema(entity, entities).shape).filter(([column]) => column !== primaryKey),
+    entity.fields
+      .filter((field) => !isAutoTimestamp(field) && field.dbConfig.columnName !== primaryKey)
+      .map((field) => [field.dbConfig.columnName, inputSchema(field, entities)]),
   );
   const schema = z.object(shape).partial();
   return (strict ? schema.strict() : schema).refine(

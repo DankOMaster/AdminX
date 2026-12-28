@@ -1,8 +1,10 @@
 import type { EntityDefinition, FieldDefinition, IDbColumnType, OnDelete } from "@/entities";
 import { DATE_TIME_TYPES, TEXT_TYPES } from "@/entities/columns";
-import { toLabel, toSnakeCase } from "@/entities/resolve";
+import { defaultProblem } from "@/entities/defaults";
+import { resolveField, toLabel, toSnakeCase } from "@/entities/resolve";
 import { identifierProblem, listOr } from "@/entities/shape";
 import { holds, parseType } from "@/migrate/column-types";
+import { readDefault } from "@/migrate/defaults";
 import type { LiveForeignKey } from "@/migrate/live-tables";
 import { type FieldType, fieldTypeOf } from "./column-type";
 import type { FoundColumn, FoundTable } from "./read-tables";
@@ -77,7 +79,7 @@ const toField = (table: FoundTable, column: FoundColumn, fieldType: FieldType, k
     // AdminX takes it that Postgres generates such an id, and only shows it.
     ...(isId && isGenerated && !column.filled && { readOnly: false }),
   };
-  return {
+  const field: Field = {
     key,
     dbConfig: {
       columnName: name,
@@ -90,6 +92,10 @@ const toField = (table: FoundTable, column: FoundColumn, fieldType: FieldType, k
     ...(Object.keys(inputOptions).length && { inputOptions }),
     ...(saveOptions && { saveOptions }),
   };
+  const value = readDefault(column.default, type);
+  const withDefault = { ...field, dbConfig: { ...field.dbConfig, default: value } };
+  // One that a definition can't have, such as that of an id or a unique column, stays in the table only.
+  return value === undefined || defaultProblem(resolveField(withDefault)) ? field : withDefault;
 };
 
 /** The table's id as a field, or why AdminX can't use it. */
