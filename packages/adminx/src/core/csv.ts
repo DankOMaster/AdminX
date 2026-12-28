@@ -27,7 +27,10 @@ const separatorOf = (text: string): string => {
 };
 
 /** The rows of a CSV file. Rows without a value are left out, and still count. */
-export const parseCsv = (text: string): CsvRow[] => {
+export const parseCsv = (file: string): CsvRow[] => {
+  // It comes from a request, where a list or an object could take the place of text, and give a length of its own.
+  if (typeof file !== "string") throw new TypeError("A CSV file has to be text");
+  const text = file;
   const separator = separatorOf(text);
   const endOfCell = new RegExp(`[${separator}\r\n]`, "g");
   const rows: CsvRow[] = [];

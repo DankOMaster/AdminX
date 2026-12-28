@@ -32,6 +32,10 @@ describe("parseCsv", () => {
     ]);
   });
 
+  it.each([[["a,b", "1,2"]], [{ length: 1e9 }], [undefined]])("refuses what isn't text: %j", (body) => {
+    expect(() => parseCsv(body as unknown as string)).toThrow(TypeError);
+  });
+
   it("finds the separator in the first line", () => {
     expect(cellsOf("name;price\nDesk;1,5")[1]).toEqual(["Desk", "1,5"]);
     expect(cellsOf("name\tprice\nDesk\t1,5")[1]).toEqual(["Desk", "1,5"]);
