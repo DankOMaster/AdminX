@@ -808,6 +808,7 @@ The [roadmap](ROADMAP.md) lists everything by milestone, and the [changelog](CHA
 | [Builder MCP server](docs/builder.md) | Letting an agent add and change entities |
 | [CLI](docs/cli.md) | Every command and option |
 | [Configuration](docs/configuration.md) | The config, the database, Express, and running behind a proxy |
+| [Deployment](docs/deployment.md) | The Docker image, environment variables, the health check and reverse proxies |
 | [AdminX and AI agents](docs/ai.md) | What agents can do, and the principles behind it |
 | [Architecture](docs/architecture.md) | How a definition becomes a table, routes and pages |
 

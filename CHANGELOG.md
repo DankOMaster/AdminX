@@ -6,6 +6,7 @@ All notable changes to AdminX are documented here. The format follows [Keep a Ch
 
 ### Added
 
+- A `Dockerfile` for the server, a Compose profile that runs it with Postgres (`docker compose --profile app up -d --build --wait`), and a [deployment guide](docs/deployment.md). CI builds the image on pull requests, without publishing it ([#12](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/12)).
 - `timeZone` on the aggregate endpoint and the `<table>_aggregate` tools: `?groupBy=created_at:day&timeZone=Asia/Kathmandu` splits days, weeks, months, quarters and years of `timestamptz` columns at that time zone's midnight. A column named `timeZone` can no longer be filtered in the aggregate's query string ([#141](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/141)).
 - Integration tests that run the generated API against a real Postgres: table sync, CRUD for every column type, 400, 404 and 409 responses, filters and unknown keys. Run them with `pnpm test:integration`; CI runs them on every pull request. `pnpm test` still needs no database ([#5](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/5)).
 - Browser tests of the admin panel with Playwright: creating, editing and deleting records, error toasts, the entity viewer and the docs page. Run them with `pnpm test:e2e`; CI runs them on every pull request and uploads the report when they fail ([#6](https://github.com/Dilli-Raj-Timalsina/AdminX/issues/6)).
