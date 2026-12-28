@@ -16,7 +16,7 @@ export const isIsoDateTime = (text: string): boolean =>
   // Without it, Zod takes minutes without seconds only when there's no offset: 09:30, but not 09:30Z.
   z.iso.datetime({ local: true, offset: true, precision: -1 }).safeParse(text).success;
 
-const HAS_OFFSET = /T.*(?:Z|[+-]\d{2}:?\d{2})$/;
+const HAS_OFFSET = /T[\d:.]*(?:Z|[+-]\d{2}:?\d{2})$/;
 /** What other tools take as the current time, such as now() and CURRENT_TIMESTAMP. */
 const CLOCK = /^(?:now|today|current_?(?:date|time|timestamp)|(?:local|sys|sysdate)_?(?:time|timestamp)?)(?:\(.*\))?$/i;
 
