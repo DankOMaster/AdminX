@@ -245,7 +245,7 @@ The API accepts an array of the listed values, such as `["ebook", "hardcover"]`,
 - **On create,** the field is optional, in the API, the MCP tools and [CSV imports](api.md#importing-csv). It doesn't have to be `nullable` for that, so the column is never empty. `null` isn't the same as leaving it out: a `nullable` column stores it, and any other refuses it.
 - **On update,** nothing changes: a PATCH only touches what it's sent.
 - **In the admin panel,** the create form starts with it, and people can change it.
-- **In the table,** it's the column's `DEFAULT`, so rows that something else adds get it too. For a table that's there already, run [`adminx migrate`](migrations.md). It also gives a new required column's default to the rows there, so you don't need `--fill`.
+- **In the table,** it's the column's `DEFAULT`, so rows that something else adds get it too. For a table that's there already, run [`adminx migrate`](migrations.md). When the column is new, the rows there get the default as well, so a required one doesn't need `--fill`.
 
 A default is one fixed value, and it has to be one that a create would accept: of the column's type, one of the `selectOptions`, and within the field's [rules](#rules). `saveOptions.transform` doesn't change it. Dates and times are ISO 8601 text, and a `timestamptz` needs an offset, such as `"2025-01-31T09:30:00Z"`. For the current time, use [`autoTimestamp`](#timestamps) instead. Ids, `unique` fields and fields with `references` can't have a default.
 

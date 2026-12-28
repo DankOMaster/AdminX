@@ -122,7 +122,7 @@ tasks
   ALTER TABLE "tasks" ALTER COLUMN "status" SET DEFAULT 'open';
 ```
 
-The rows there get it in two cases, because they'd have no value otherwise: when a required column is added, and when a column becomes required. `--fill` gives them another value instead.
+The rows there get it in two cases: when the column is new, and when it becomes required and they have no value in it. `--fill` gives them another value instead.
 
 A default that only the table has stays, since you or another tool may have set it. A note shows the SQL that removes it. That's also what happens when you delete `default` from a field, and until the table's default is gone, rows that something other than AdminX adds still get it.
 
